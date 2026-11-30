@@ -439,12 +439,34 @@ function Today({ selected, draft, setDraft, save, saving, loading, status, isDir
           <div className="today-save"><small>Your record is private. <span className="shortcut-hint">⌘/Ctrl + Enter saves</span></small><button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save now'}</button></div>
         </motion.section>
       </AnimatePresence>
-      <Summary selected={selected} records={records} selectDate={selectDate} />
+      <Summary key={selected.slice(0, 7)} selected={selected} records={records} selectDate={selectDate} />
     </div>
   </>
 }
 
-function Summary({ selected, records, selectDate }: { selected: string; records: Records; selectDate: (date: string) => void }) { const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`)); const year = cursor.getFullYear(); const month = cursor.getMonth() + 1; const days = new Date(year, month, 0).getDate(); const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor); const moveMonth = (offset: number) => setCursor(new Date(year, month - 1 + offset, 1)); return <section className="summary"><div className="summary-heading"><button className="mini-month-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={14} /></button><h2>{monthName}</h2><button className="mini-month-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={14} /></button></div><LayoutGroup id="month-picker"><div className="minical">{Array.from({ length: days }, (_, index) => { const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`; const isSelected = selected === date; return <motion.button type="button" className={mark(records[date])} onClick={() => selectDate(date)} aria-label={`Open ${label(date)}`} key={date}>{isSelected && <motion.span className="selected-day-marker" layoutId="selected-day" transition={motionTransition} />}<span className="date-number">{index + 1}</span></motion.button> })}</div></LayoutGroup></section> }
+function Summary({ selected, records, selectDate }: { selected: string; records: Records; selectDate: (date: string) => void }) {
+  const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`))
+  const year = cursor.getFullYear()
+  const month = cursor.getMonth() + 1
+  const days = new Date(year, month, 0).getDate()
+  const firstWeekday = new Date(year, month - 1, 1).getDay()
+  const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor)
+  const moveMonth = (offset: number) => setCursor(new Date(year, month - 1 + offset, 1))
+
+  return <section className="summary" aria-label="Month calendar">
+    <div className="summary-heading"><button className="mini-month-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={14} /></button><h2>{monthName}</h2><button className="mini-month-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={14} /></button></div>
+    <div className="calendar-weekdays" aria-hidden="true">{['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
+    <LayoutGroup id="month-picker"><div className="minical">{Array.from({ length: firstWeekday }, (_, index) => <span className="calendar-blank" aria-hidden="true" key={`blank-${index}`} />)}{Array.from({ length: days }, (_, index) => {
+      const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`
+      const day = records[date]
+      const state = mark(day)
+      const noteState = state === 'both' ? 'Green and red notes' : state === 'green' ? 'Green note' : state === 'red' ? 'Red note' : 'No notes'
+      const isSelected = selected === date
+      return <motion.button type="button" className={`calendar-day ${state}`} onClick={() => selectDate(date)} aria-label={`${noteState}. Open ${label(date)}`} aria-pressed={isSelected} title={noteState} key={date}>{isSelected && <motion.span className="selected-day-marker" layoutId="selected-day" transition={motionTransition} />}<span className="date-number">{index + 1}</span></motion.button>
+    })}</div></LayoutGroup>
+    <div className="calendar-key" aria-label="Calendar key"><span><i className="calendar-key-swatch green" aria-hidden="true" />Green</span><span><i className="calendar-key-swatch red" aria-hidden="true" />Red</span><span><i className="calendar-key-swatch both" aria-hidden="true" />Both</span></div>
+  </section>
+}
 function Reflections({ selected, records, open }: { selected: string; records: Records; open: (date: string) => void }) {
   const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`))
   const year = cursor.getFullYear()

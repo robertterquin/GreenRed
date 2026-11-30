@@ -287,3 +287,5 @@ html[data-theme='dark'] .reflection-note.tone-green b { color: #69d891; }
 html[data-theme='dark'] .reflection-note.tone-red b { color: #f0a29d; }
 html[data-theme='dark'] .record.green:focus-within { outline-color: #57b87a; }
 html[data-theme='dark'] .record.red:focus-within { outline-color: #ee958e; }
+html[data-theme='dark'] .calendar-weekdays, html[data-theme='dark'] .calendar-key { color: #bac0c8; }
+html[data-theme='dark'] .calendar-key-swatch { border-color: #3d4248; }
