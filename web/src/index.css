@@ -246,7 +246,7 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 
 @media (max-width: 760px) {
   .auth.auth-entry { grid-template-rows: auto 1fr; }
-  .auth-entry .auth-entry-header { padding: 23px 25px; }
+  .auth-entry .auth-entry-header { align-items: center; flex-direction: row; justify-content: flex-start; padding: 23px 25px; }
   .auth-entry .auth-entry-header p { display: none; }
   .auth-entry .auth-entry-frame { grid-template-columns: 1fr; gap: 46px; width: 100%; padding: 42px 25px calc(58px + env(safe-area-inset-bottom)); }
   .auth-entry .auth-story h1 { font-size: 48px; }
