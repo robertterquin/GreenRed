@@ -164,3 +164,4 @@ vite.config.ts.timestamp-*
 /.impeccable/review/
 /.impeccable/config.local.json
 /work/
+.vercel
