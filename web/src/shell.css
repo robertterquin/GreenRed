@@ -90,8 +90,56 @@
   color: #506252;
 }
 
+.reflections > section:first-child > p {
+  max-width: 58ch;
+}
+
+.reflection-week {
+  word-spacing: 20px;
+  font-size: 10px;
+  margin: 22px 0 8px;
+}
+
+.reflection-timeline {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 7px;
+}
+
+.reflection-timeline button,
+.reflection-timeline i {
+  aspect-ratio: 1;
+  border: 1px solid #aab8ab;
+  background: transparent;
+  color: #17231b;
+  font-size: 12px;
+}
+
+.reflection-timeline i {
+  border-color: transparent;
+}
+
+.reflection-timeline .green,
+.reflection-timeline .red,
+.reflection-timeline .both {
+  border-color: #17231b;
+}
+
+.reflection-timeline button:hover {
+  border-color: #17231b;
+}
+
+.reflection-timeline .selected {
+  outline: 2px solid #17231b;
+  outline-offset: 2px;
+}
+
 @media (max-width: 760px) {
   .calendar-header {
     align-items: flex-start;
+  }
+
+  .reflection-week {
+    word-spacing: 12px;
   }
 }
