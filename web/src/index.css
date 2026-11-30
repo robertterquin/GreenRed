@@ -108,6 +108,10 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .settings > div { border-top: 1px solid #aab8ab; padding: var(--space-4) 0; }
 .settings b { display: flex; align-items: center; gap: 6px; }
 .settings small { display: block; margin-top: 4px; font-size: 11px; }
+.account-email { margin: 10px 0 0; font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+.export-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.settings-export .quiet-button { min-height: 40px; }
+.settings-message { margin: 0; padding: var(--space-3) 0; }
 .settings-password-form { display: grid; gap: var(--space-2); max-width: 380px; margin-top: var(--space-3); }
 .settings-password-form label { display: grid; gap: 6px; color: #17231b; font-size: 11px; font-weight: 800; }
 .settings-password-form input { min-height: 44px; border: 1px solid #aab8ab; border-radius: var(--radius-control); background: transparent; color: #17231b; padding: 10px 12px; transition: border-color 160ms ease, background-color 160ms ease; }
@@ -187,6 +191,7 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
   .today-save .primary { width: 100%; min-height: 48px; }
   .settings, .settings-password-form { max-width: none; }
   .settings-password-form .primary { width: 100%; }
+  .export-actions .quiet-button { flex: 1; justify-content: center; min-height: 44px; }
   .danger { min-height: 44px; }
   .auth { min-height: 100dvh; grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .auth section:first-child { display: block; padding: 22px 24px 0; }

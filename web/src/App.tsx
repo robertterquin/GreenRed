@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, Sun, Trash2, Undo2, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronLeft, ChevronRight, Download, FileJson, FileSpreadsheet, KeyRound, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import './index.css'
@@ -39,6 +39,11 @@ const shiftDate = (date: string, offset: number) => {
 
 const mark = (day?: Day) => day?.green && day?.red ? 'both' : day?.green ? 'green' : day?.red ? 'red' : 'open'
 const label = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T12:00:00`))
+const exportRows = (records: Records) => Object.entries(records)
+  .filter(([, record]) => Boolean(record.green || record.red))
+  .sort(([first], [second]) => first.localeCompare(second))
+  .map(([date, record]) => ({ date, green: record.green, red: record.red }))
+const escapeCsv = (value: string) => `"${value.replaceAll('"', '""')}"`
 const storedTheme = (): Theme => {
   const saved = window.localStorage.getItem('greenred-theme')
   if (saved === 'dark' || saved === 'light') return saved
@@ -385,7 +390,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
+  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -583,7 +588,7 @@ function Reflections({ selected, records }: { selected: string; records: Records
       </motion.div>
     </AnimatePresence>
   </> }
-function Settings({ email, theme, setTheme, requestLogout }: { email: string; theme: Theme; setTheme: (theme: Theme) => void; requestLogout: () => void }) {
+function Settings({ email, theme, setTheme, records, requestLogout }: { email: string; theme: Theme; setTheme: (theme: Theme) => void; records: Records; requestLogout: () => void }) {
   const [message, setMessage] = useState<Message>(null)
   const [newPassword, setNewPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -601,4 +606,23 @@ function Settings({ email, theme, setTheme, requestLogout }: { email: string; th
     setConfirmation('')
     setMessage({ tone: 'success', text: 'Password updated. Your account is secure.' })
   }
-  return <><header><div><h1>Account</h1><p>{email}</p></div></header><section className="settings"><p>Your notes are only visible to you.</p><div className="appearance-setting"><b>{theme === 'dark' ? <Moon size={15} aria-hidden /> : <Sun size={15} aria-hidden />}Appearance</b><small>Choose the view that is easiest on your eyes.</small><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div><div className="settings-password"><b><KeyRound size={15} aria-hidden />Password</b><small>Set a new password while you are signed in.</small><form className="settings-password-form" onSubmit={(event) => void updatePassword(event)}><label><span>New password</span><input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={6} required /></label><label><span>Confirm new password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={6} required /></label><button className="primary" disabled={updatingPassword}><KeyRound size={16} aria-hidden />{updatingPassword ? 'Updating…' : 'Update password'}</button></form><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence></div><button className="danger" type="button" onClick={requestLogout}><LogOut size={15} aria-hidden />Sign out of GreenRed</button></section></> }
+  const downloadRecords = (format: 'csv' | 'json') => {
+    const rows = exportRows(records)
+    if (!rows.length) { setMessage({ tone: 'error', text: 'There are no saved notes to export yet.' }); return }
+
+    const content = format === 'json'
+      ? JSON.stringify({ exported_at: new Date().toISOString(), records: rows }, null, 2)
+      : ['date,green_note,red_note', ...rows.map((record) => [record.date, escapeCsv(record.green), escapeCsv(record.red)].join(','))].join('\n')
+    const blob = new Blob([format === 'csv' ? `\ufeff${content}` : content], { type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `greenred-records-${isoToday()}.${format}`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    setMessage({ tone: 'success', text: `${format.toUpperCase()} export downloaded.` })
+  }
+  const hasRecords = exportRows(records).length > 0
+  return <><header><div><h1>Account</h1><p>{email}</p></div></header><section className="settings"><p>Manage your account and keep a private copy of your notes.</p><div className="account-setting"><b><UserRound size={15} aria-hidden />Signed in</b><p className="account-email">{email}</p><small>Your notes are linked to this account.</small></div><div className="appearance-setting"><b>{theme === 'dark' ? <Moon size={15} aria-hidden /> : <Sun size={15} aria-hidden />}Appearance</b><small>Choose the view that is easiest on your eyes.</small><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div><div className="settings-password"><b><KeyRound size={15} aria-hidden />Password</b><small>Set a new password while you are signed in.</small><form className="settings-password-form" onSubmit={(event) => void updatePassword(event)}><label><span>New password</span><input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={6} required /></label><label><span>Confirm new password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={6} required /></label><button className="primary" disabled={updatingPassword}><KeyRound size={16} aria-hidden />{updatingPassword ? 'Updating…' : 'Update password'}</button></form></div><div className="settings-export"><b><Download size={15} aria-hidden />Export your notes</b><small>Download every saved green and red note. The file is assembled in this browser.</small><div className="export-actions" aria-label="Download your notes"><button className="quiet-button" type="button" onClick={() => downloadRecords('csv')} disabled={!hasRecords}><FileSpreadsheet size={16} aria-hidden />CSV</button><button className="quiet-button" type="button" onClick={() => downloadRecords('json')} disabled={!hasRecords}><FileJson size={16} aria-hidden />JSON</button></div></div><div className="privacy-setting"><b><ShieldCheck size={15} aria-hidden />Privacy</b><small>Only the records tied to your signed-in account are retrieved in GreenRed.</small></div><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message settings-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><div className="sign-out-setting"><b><LogOut size={15} aria-hidden />Session</b><small>Sign out of this device. Your saved notes remain in your account.</small><button className="danger" type="button" onClick={requestLogout}><LogOut size={15} aria-hidden />Sign out of GreenRed</button></div></section></> }
