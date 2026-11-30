@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ArrowLeft, BookOpen, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, NotebookPen, Save, Send, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Save, Send, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import './index.css'
 import './shell.css'
 
-type View = 'today' | 'calendar' | 'reflections' | 'settings'
+type View = 'today' | 'reflections' | 'settings'
 type Day = { green: string; red: string }
 type Records = Record<string, Day>
 type Message = { tone: 'error' | 'success'; text: string } | null
@@ -174,12 +174,11 @@ export default function App() {
 
   const nav: [View, string, typeof CalendarCheck2][] = [
     ['today', 'Today', CalendarCheck2],
-    ['calendar', 'Calendar', CalendarDays],
     ['reflections', 'Reflections', BookOpen],
     ['settings', 'Settings', SlidersHorizontal],
   ]
 
-  return <div className="app"><aside><Brand /><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}><Icon size={16} />{name}</button>)}</nav></aside><main>{view === 'today' && <Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} />}{view === 'calendar' && <Calendar selected={selected} setSelected={selectDate} records={records} open={() => requestView('today')} />}{view === 'reflections' && <Reflections selected={selected} records={records} open={(date) => { selectDate(date); requestView('today') }} />}{view === 'settings' && <Settings email={session.user.email ?? ''} logout={() => clientSignOut()} />}</main></div>
+  return <div className="app"><aside><Brand /><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}><Icon size={16} />{name}</button>)}</nav></aside><main>{view === 'today' && <Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} />}{view === 'reflections' && <Reflections selected={selected} records={records} open={(date) => { selectDate(date); requestView('today') }} />}{view === 'settings' && <Settings email={session.user.email ?? ''} logout={() => clientSignOut()} />}</main></div>
 
   async function clientSignOut() {
     const { error } = await supabase!.auth.signOut()
@@ -244,32 +243,9 @@ function UpdatePassword({ complete }: { complete: () => void }) {
 
 function Brand() { return <div className="brand"><span />greenred</div> }
 
-function Today({ selected, draft, setDraft, save, saving, loading, status, isDirty, records }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records }) { const message = status?.text ?? (loading ? 'Loading your private record…' : isDirty ? 'Unsaved changes' : records[selected] ? 'Saved private record' : 'This day is open'); return <><header><h1>{label(selected)}</h1><small className={`status-message ${status?.tone ?? ''}`} aria-live="polite">{message}</small></header><div className="split"><section><article className="record green"><label><b>GREEN / MOVED FORWARD</b><textarea value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something moved, worked, or felt good." maxLength={1200} disabled={loading || saving} /></label></article><article className="record red"><label><b>RED / NEEDED CARE</b><textarea value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something felt hard or needs care." maxLength={1200} disabled={loading || saving} /></label></article><button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save today’s record'}</button></section><Summary selected={selected} records={records} /></div></> }
+function Today({ selected, draft, setDraft, save, saving, loading, status, isDirty, records, selectDate }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; selectDate: (date: string) => void }) { const message = status?.text ?? (loading ? 'Loading your private record…' : isDirty ? 'Unsaved changes' : records[selected] ? 'Saved private record' : 'This day is open'); return <><header><h1>{label(selected)}</h1><small className={`status-message ${status?.tone ?? ''}`} aria-live="polite">{message}</small></header><div className="split"><section><article className="record green"><label><b>GREEN / MOVED FORWARD</b><textarea value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something moved, worked, or felt good." maxLength={1200} disabled={loading || saving} /></label></article><article className="record red"><label><b>RED / NEEDED CARE</b><textarea value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something felt hard or needs care." maxLength={1200} disabled={loading || saving} /></label></article><button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save today’s record'}</button></section><Summary selected={selected} records={records} selectDate={selectDate} /></div></> }
 
-function Summary({ selected, records }: { selected: string; records: Records }) { const [year, month] = selected.split('-').map(Number); const days = new Date(year, month, 0).getDate(); return <section className="summary"><h2>{new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(year, month - 1))}</h2><div className="minical">{Array.from({ length: days }, (_, index) => <span className={mark(records[`${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`])} key={index}>{index + 1}</span>)}</div></section> }
-function Calendar({ selected, setSelected, records, open }: { selected: string; setSelected: (date: string) => void; records: Records; open: () => void }) {
-  const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`))
-  const year = cursor.getFullYear()
-  const month = cursor.getMonth() + 1
-  const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
-  const days = new Date(year, month, 0).getDate()
-  const offset = (new Date(year, month - 1, 1).getDay() + 6) % 7
-  const day = records[selected] ?? emptyDay
-  const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor)
-  const moveMonth = (offsetBy: number) => {
-    const next = new Date(year, month - 1 + offsetBy, 1)
-    const dayOfMonth = Math.min(Number(selected.slice(-2)), new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate())
-    setCursor(next)
-    setSelected(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`)
-  }
-
-  const jumpToToday = () => {
-    const today = isoToday()
-    setCursor(new Date(`${today.slice(0, 7)}-01T12:00:00`))
-    setSelected(today)
-  }
-
-  return <><header className="calendar-header"><div className="calendar-title"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><h1>{monthName}</h1><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div><button className="quiet-button" type="button" onClick={jumpToToday}><CalendarDays size={15} aria-hidden />Today</button></header><div className="split"><section><div className="calendar-legend" aria-label="Calendar legend"><span className="green">Green</span><span className="red">Red</span><span className="both">Both</span><span className="open">Open</span></div><div className="week">Mon Tue Wed Thu Fri Sat Sun</div><div className="calendar">{Array.from({ length: offset }, (_, index) => <i key={`blank-${index}`} />)}{Array.from({ length: days }, (_, index) => { const date = `${monthPrefix}-${String(index + 1).padStart(2, '0')}`; const state = mark(records[date]); return <button type="button" className={`${state} ${selected === date ? 'selected' : ''}`} key={date} onClick={() => setSelected(date)} aria-label={`${label(date)}: ${state === 'both' ? 'green and red' : state === 'open' ? 'open' : state} record`}>{index + 1}</button> })}</div></section><section className="sheet day-preview"><small>{label(selected)}</small>{day.green && <p><b>GREEN</b>{day.green}</p>}{day.red && <p><b>RED</b>{day.red}</p>}{mark(day) === 'open' && <p className="preview-empty">No note yet.</p>}<button type="button" onClick={open}><NotebookPen size={15} aria-hidden />{mark(day) === 'open' ? 'Write this day’s record' : 'Open day record'}</button></section></div></> }
+function Summary({ selected, records, selectDate }: { selected: string; records: Records; selectDate: (date: string) => void }) { const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`)); const year = cursor.getFullYear(); const month = cursor.getMonth() + 1; const days = new Date(year, month, 0).getDate(); const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor); const moveMonth = (offset: number) => setCursor(new Date(year, month - 1 + offset, 1)); return <section className="summary"><div className="summary-heading"><button className="mini-month-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={14} /></button><h2>{monthName}</h2><button className="mini-month-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={14} /></button></div><div className="minical">{Array.from({ length: days }, (_, index) => { const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`; return <button type="button" className={`${mark(records[date])} ${selected === date ? 'selected' : ''}`} onClick={() => selectDate(date)} aria-label={`Open ${label(date)}`} key={date}>{index + 1}</button> })}</div></section> }
 function Reflections({ selected, records, open }: { selected: string; records: Records; open: (date: string) => void }) {
   const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`))
   const year = cursor.getFullYear()
