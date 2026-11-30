@@ -202,8 +202,6 @@
 
 .reflection-note.tone-green b { color: #17683e; }
 .reflection-note.tone-red b { color: #b9453f; }
-.reflection-edit { justify-self: start; display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; color: #17683e; padding: 2px 0; font-size: 12px; font-weight: 800; }
-.reflection-edit:hover { color: #0f4f2d; }
 .reflection-empty {
   color: #506252;
   font-size: 12px;
@@ -354,5 +352,3 @@ html[data-theme='dark'] .reflection-filters button { border-color: #3d4248; colo
 html[data-theme='dark'] .reflection-filters button:hover { border-color: #727983; }
 html[data-theme='dark'] .reflection-filters button.active { border-color: #f1f3f5; background: #f1f3f5; color: #15171a; }
 html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-day { border-color: #3d4248; }
-html[data-theme='dark'] .reflection-edit { color: #74d598; }
-html[data-theme='dark'] .reflection-edit:hover { color: #a8e5bc; }

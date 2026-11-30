@@ -65,6 +65,7 @@ export default function App() {
   const failedAutoSaveRef = useRef<string | null>(null)
   const savedDay = records[selected] ?? emptyDay
   const isDirty = draft.green !== savedDay.green || draft.red !== savedDay.red
+  const canWriteSelectedDay = selected === isoToday()
 
   useEffect(() => { draftRef.current = draft }, [draft])
   useEffect(() => { selectedRef.current = selected }, [selected])
@@ -140,6 +141,7 @@ export default function App() {
   }, [isDirty])
 
   const selectDate = (date: string) => {
+    if (date > isoToday()) return
     if (date === selected) return
     if (isDirty) {
       setConfirmationError('')
@@ -169,7 +171,7 @@ export default function App() {
 
   const persistRecord = useCallback(async (date: string, value: Day, source: 'auto' | 'manual') => {
     const client = supabase
-    if (!client || !session) return false
+    if (!client || !session || date !== isoToday()) return false
 
     const green = value.green.trim()
     const red = value.red.trim()
@@ -205,6 +207,7 @@ export default function App() {
   }, [session])
 
   const save = useCallback(async () => {
+    if (selected !== isoToday()) return
     const green = draft.green.trim()
     const red = draft.red.trim()
 
@@ -222,7 +225,7 @@ export default function App() {
   }, [draft, persistRecord, records, selected])
 
   useEffect(() => {
-    if (!isDirty || loadingRecords || saving) return
+    if (selected !== isoToday() || !isDirty || loadingRecords || saving) return
     if (!draft.green.trim() && !draft.red.trim()) return
 
     const draftKey = `${selected}\u0000${draft.green}\u0000${draft.red}`
@@ -234,7 +237,7 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (view !== 'today' || pendingAction) return
+    if (view !== 'today' || pendingAction || selected !== isoToday()) return
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         if (isDirty && !loadingRecords && !saving) { event.preventDefault(); void save() }
         return
@@ -248,11 +251,11 @@ export default function App() {
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isDirty, loadingRecords, pendingAction, save, saving, view])
+  }, [isDirty, loadingRecords, pendingAction, save, saving, selected, view])
 
   const removeRecord = async () => {
     const client = supabase
-    if (!client || !session) return
+    if (!client || !session || selected !== isoToday()) return
 
     setConfirmingAction(true)
     setConfirmationError('')
@@ -326,7 +329,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} open={(date) => { selectDate(date); requestView('today') }} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}</AnimatePresence></MotionConfig>
+  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}</AnimatePresence></MotionConfig>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -423,9 +426,10 @@ function UpdatePassword({ complete }: { complete: () => void }) {
 function BrandMark() { return <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2A10 10 0 0 0 12 22V2Z" fill="#17683e" /><path d="M12 2A10 10 0 0 1 12 22V2Z" fill="#b9453f" /></svg> }
 function Brand() { return <div className="brand"><BrandMark />greenred</div> }
 
-function Today({ selected, draft, setDraft, save, saving, loading, status, isDirty, records, selectDate }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; selectDate: (date: string) => void }) {
+function Today({ selected, draft, setDraft, save, saving, loading, status, isDirty, records, selectDate, readOnly }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; selectDate: (date: string) => void; readOnly: boolean }) {
   const clearingRecord = !draft.green.trim() && !draft.red.trim() && Boolean(records[selected])
-  const message = status?.text ?? (loading ? 'Loading your private record…' : saving ? 'Saving…' : isDirty ? clearingRecord ? 'Save to remove this record.' : 'Changes waiting to save…' : records[selected] ? 'Saved' : 'This day is open')
+  const isPastDay = selected < isoToday()
+  const message = status?.text ?? (loading ? 'Loading your private record…' : readOnly ? isPastDay ? 'This day is closed.' : 'This day has not arrived yet.' : saving ? 'Saving…' : isDirty ? clearingRecord ? 'Save to remove this record.' : 'Changes waiting to save…' : records[selected] ? 'Saved' : 'This day is open')
 
   return <>
     <header className="today-header">
@@ -435,9 +439,9 @@ function Today({ selected, draft, setDraft, save, saving, loading, status, isDir
     <div className="split">
       <AnimatePresence mode="wait" initial={false}>
         <motion.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
-          <article className="record green"><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading} /></label></article>
-          <article className="record red"><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading} /></label></article>
-          <div className="today-save"><small>Your record is private. <span className="shortcut-hint">⌘/Ctrl + Enter saves</span></small><button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save now'}</button></div>
+          <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading || readOnly} /></label></article>
+          <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading || readOnly} /></label></article>
+          <div className="today-save"><small>{readOnly ? isPastDay ? 'Past days stay as they were written.' : 'This day opens when it arrives.' : <>Your record is private. <span className="shortcut-hint">⌘/Ctrl + Enter saves</span></>}</small>{!readOnly && <button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save now'}</button>}</div>
         </motion.section>
       </AnimatePresence>
       <Summary key={selected.slice(0, 7)} selected={selected} records={records} selectDate={selectDate} />
@@ -463,12 +467,12 @@ function Summary({ selected, records, selectDate }: { selected: string; records:
       const state = mark(day)
       const noteState = state === 'both' ? 'Green and red notes' : state === 'green' ? 'Green note' : state === 'red' ? 'Red note' : 'No notes'
       const isSelected = selected === date
-      return <motion.button type="button" className={`calendar-day ${state}`} onClick={() => selectDate(date)} aria-label={`${noteState}. Open ${label(date)}`} aria-pressed={isSelected} title={noteState} key={date}>{isSelected && <motion.span className="selected-day-marker" layoutId="selected-day" transition={motionTransition} />}<span className="date-number">{index + 1}</span></motion.button>
+      return <motion.button type="button" className={`calendar-day ${state}`} onClick={() => selectDate(date)} aria-label={`${noteState}. Open ${label(date)}`} aria-pressed={isSelected} title={noteState} disabled={date > isoToday()} key={date}>{isSelected && <motion.span className="selected-day-marker" layoutId="selected-day" transition={motionTransition} />}<span className="date-number">{index + 1}</span></motion.button>
     })}</div></LayoutGroup>
     <div className="calendar-key" aria-label="Calendar key"><span><i className="calendar-key-swatch green" aria-hidden="true" />Green</span><span><i className="calendar-key-swatch red" aria-hidden="true" />Red</span><span><i className="calendar-key-swatch both" aria-hidden="true" />Both</span></div>
   </section>
 }
-function Reflections({ selected, records, open }: { selected: string; records: Records; open: (date: string) => void }) {
+function Reflections({ selected, records }: { selected: string; records: Records }) {
   const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`))
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ReflectionFilter>('all')
@@ -499,7 +503,7 @@ function Reflections({ selected, records, open }: { selected: string; records: R
           <div className="reflection-tools"><label className="reflection-search"><Search size={16} aria-hidden /><span className="sr-only">Find a word in this month</span><input type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} placeholder="Find a word in this month" /></label><div className="reflection-filters" aria-label="Filter notes">{(['all', 'green', 'red', 'both'] as const).map((option) => <button className={filter === option ? 'active' : ''} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} key={option}>{option === 'all' ? 'All' : option[0].toUpperCase() + option.slice(1)}</button>)}</div></div>
           {matchingEntries.length ? <div className="reflection-list">{matchingEntries.map(([date, entry], index) => {
             const formattedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${date}T12:00:00`))
-            return <motion.article className="reflection-day" key={date} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{formattedDate}</time><div className="reflection-day-content">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><span>{entry.green}</span></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><span>{entry.red}</span></p>}<button className="reflection-edit" type="button" onClick={() => open(date)}><NotebookPen size={15} aria-hidden />Open this day to edit</button></div></motion.article>
+            return <motion.article className="reflection-day" key={date} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{formattedDate}</time><div className="reflection-day-content">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><span>{entry.green}</span></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><span>{entry.red}</span></p>}</div></motion.article>
           })}</div> : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>{entries.length ? <>No notes match that yet.<br /><span>Try another word or return to all notes.</span></> : 'No notes this month.'}</motion.p>}
         </section>
       </motion.div>
