@@ -95,16 +95,14 @@
 }
 
 .monthly-recap {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, .72fr);
-  gap: var(--space-5);
+  max-width: 720px;
   border-bottom: 1px solid #c4cec5;
-  padding: var(--space-4) 0;
+  padding: 27px 0 25px;
 }
 
 .monthly-recap h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: 21px;
   letter-spacing: -.03em;
 }
 
@@ -116,8 +114,8 @@
 }
 
 .monthly-recap .recap-prompt {
-  margin: 0;
-  align-self: center;
+  max-width: 64ch;
+  margin-top: var(--space-3);
 }
 
 .reflection-feed {
@@ -257,7 +255,7 @@
   .quiet-button { min-height: 44px; }
 
   .reflection-tools { align-items: stretch; flex-direction: column; }
-  .monthly-recap { grid-template-columns: 1fr; gap: var(--space-2); }
+  .monthly-recap { max-width: none; }
   .reflection-filters { display: grid; grid-template-columns: repeat(4, 1fr); }
   .reflection-filters button { padding: 7px 4px; text-align: center; }
   .reflection-day { grid-template-columns: 70px minmax(0, 1fr); gap: 10px; padding: 17px 0; }
