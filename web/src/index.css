@@ -73,6 +73,9 @@ header p { font-size: 12px; margin: 7px 0 0; }
 .green { background: #d6eddc; }
 .red { background: #f5dcd8; }
 .both { background: linear-gradient(90deg, #d6eddc 0 50%, #f5dcd8 50%); }
+.minical button.green { background: #d6eddc; }
+.minical button.red { background: #f5dcd8; }
+.minical button.both { background: linear-gradient(90deg, #d6eddc 0 50%, #f5dcd8 50%); }
 
 .settings { max-width: 600px; margin-top: 28px; }
 .settings > div { border-top: 1px solid #aab8ab; padding: 16px 0; }

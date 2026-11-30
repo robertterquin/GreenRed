@@ -228,6 +228,9 @@ html[data-theme='dark'] .selected-day-marker { border-color: #eef7ef; }
 html[data-theme='dark'] .green { background: #1d4a31; }
 html[data-theme='dark'] .red { background: #4d2928; }
 html[data-theme='dark'] .both { background: linear-gradient(90deg, #1d4a31 0 50%, #4d2928 50%); }
+html[data-theme='dark'] .minical button.green { background: #1d4a31; }
+html[data-theme='dark'] .minical button.red { background: #4d2928; }
+html[data-theme='dark'] .minical button.both { background: linear-gradient(90deg, #1d4a31 0 50%, #4d2928 50%); }
 html[data-theme='dark'] .text-button { color: #84d69d; }
 html[data-theme='dark'] .text-button:hover { color: #b5edc1; }
 html[data-theme='dark'] .danger, html[data-theme='dark'] .confirmation-text { color: #f0a49e; }
