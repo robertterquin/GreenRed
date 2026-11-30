@@ -23,6 +23,7 @@
 .icon-control,
 .quiet-button {
   border: 1px solid #aab8ab;
+  border-radius: var(--radius-control);
   background: transparent;
   color: #17231b;
   min-height: 34px;
@@ -59,6 +60,7 @@
   width: 100%;
   margin-top: 14px;
   border: 1px solid #aab8ab;
+  border-radius: var(--radius-control);
   background: transparent;
   color: #17231b;
   padding: 9px 10px 9px 12px;
@@ -99,12 +101,12 @@
 .reflection-index {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  margin-top: 34px;
+  margin-top: var(--space-5);
 }
 
 .reflection-index.has-pair {
   grid-template-columns: minmax(0, 1fr) minmax(290px, .66fr);
-  gap: 48px;
+  gap: var(--space-6);
 }
 
 .index-note {
@@ -116,13 +118,14 @@
   border-bottom: 1px solid #c4cec5;
   background: transparent;
   color: #17231b;
-  padding: 17px 0;
+  padding: 18px 0;
   text-align: left;
   transition: background-color 160ms ease, color 160ms ease;
 }
 
 .index-note:hover {
   background: #eaf0e8;
+  border-radius: var(--radius-control);
 }
 
 .index-note time {
@@ -158,9 +161,10 @@
 
 .reflection-pair {
   align-self: start;
+  border-radius: var(--radius-surface);
   background: #17231b;
   color: #eff8ef;
-  padding: 24px;
+  padding: 28px;
 }
 
 .reflection-pair h2 {
