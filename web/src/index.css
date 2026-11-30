@@ -102,22 +102,26 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .minical button.red { background: #f5dcd8; }
 .minical button.both { background: linear-gradient(90deg, #d6eddc 0 50%, #f5dcd8 50%); }
 
-.settings { max-width: 600px; margin-top: var(--space-5); }
-.settings > p { margin: 0 0 var(--space-3); line-height: 1.5; }
-.settings > div { border-top: 1px solid #aab8ab; padding: var(--space-4) 0; }
-.settings b { display: flex; align-items: center; gap: 6px; }
-.settings small { display: block; margin-top: 4px; font-size: 11px; }
-.account-email { margin: 10px 0 0; font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
-.export-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.settings-export .quiet-button { min-height: 40px; }
-.settings-message { margin: 0; padding: var(--space-3) 0; }
-.settings-password-form { display: grid; gap: var(--space-2); max-width: 380px; margin-top: var(--space-3); }
+.settings { max-width: 1040px; margin-top: var(--space-5); }
+.settings-row { display: grid; grid-template-columns: minmax(210px, .72fr) minmax(0, 1.28fr); gap: clamp(36px, 7vw, 104px); border-top: 1px solid #aab8ab; padding: 30px 0; }
+.settings-row-title h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 20px; line-height: 1.1; }
+.settings-row-title > p { max-width: 31ch; margin: 9px 0 0; color: #506252; font-size: 12px; line-height: 1.55; }
+.settings-row-content { display: grid; align-content: start; justify-items: start; gap: 12px; min-width: 0; }
+.settings-row-content small { display: block; color: #506252; font-size: 11px; line-height: 1.5; }
+.account-email { margin: 0; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.export-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.settings-export .quiet-button { min-height: 42px; }
+.settings-message { margin: 0; font-size: 12px; line-height: 1.45; }
+.settings-password-form { display: grid; gap: var(--space-2); width: min(100%, 400px); }
 .settings-password-form label { display: grid; gap: 6px; color: #17231b; font-size: 11px; font-weight: 800; }
 .settings-password-form input { min-height: 44px; border: 1px solid #aab8ab; border-radius: var(--radius-control); background: transparent; color: #17231b; padding: 10px 12px; transition: border-color 160ms ease, background-color 160ms ease; }
 .settings-password-form input:focus { border-color: #17683e; background: #f5faf5; }
-.settings-password-form .primary { justify-self: start; }
-.danger { border: 0; background: transparent; color: #b9453f; padding: 0; margin-top: 22px; display: flex; gap: 7px; align-items: center; font-weight: 800; transition: color 150ms ease; }
-.danger:hover { color: #8f2f2a; }
+.password-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 4px; }
+.password-actions .quiet-button { min-height: 44px; }
+.export-note { display: flex !important; align-items: center; gap: 7px; }
+.sign-out-setting .settings-row-content { justify-items: end; }
+.danger { min-height: 42px; border: 1px solid currentColor; border-radius: var(--radius-control); background: transparent; color: #b9453f; padding: 9px 12px; display: flex; gap: 7px; align-items: center; font-size: 12px; font-weight: 800; transition: background-color 150ms ease, color 150ms ease; }
+.danger:hover { background: #b9453f; color: #fff; }
 
 .auth { min-height: 100vh; display: grid; grid-template-columns: 43% 57%; background: #f7f8f2; }
 .auth section:first-child { background: #17231b; color: #eff8ef; padding: 52px; display: flex; flex-direction: column; justify-content: center; }
@@ -188,7 +192,13 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
   .today-save { align-items: stretch; flex-direction: column; padding-top: var(--space-3); }
   .today-save .primary { width: 100%; min-height: 48px; }
   .settings, .settings-password-form { max-width: none; }
-  .settings-password-form .primary { width: 100%; }
+  .settings-row { grid-template-columns: 1fr; gap: 17px; padding: 27px 0; }
+  .settings-row-title h2 { font-size: 19px; }
+  .settings-row-title > p { max-width: 38ch; }
+  .sign-out-setting .settings-row-content { justify-items: start; }
+  .settings-password-form { width: 100%; }
+  .password-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .settings-password-form .primary, .password-actions .quiet-button { width: 100%; }
   .export-actions .quiet-button { flex: 1; justify-content: center; min-height: 44px; }
   .danger { min-height: 44px; }
   .auth { min-height: 100dvh; grid-template-columns: 1fr; grid-template-rows: auto 1fr; }

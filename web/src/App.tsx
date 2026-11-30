@@ -594,26 +594,35 @@ function Reflections({ selected, records }: { selected: string; records: Records
     </AnimatePresence>
   </> }
 function Settings({ email, theme, setTheme, records, requestLogout }: { email: string; theme: Theme; setTheme: (theme: Theme) => void; records: Records; requestLogout: () => void }) {
-  const [message, setMessage] = useState<Message>(null)
+  const [passwordMessage, setPasswordMessage] = useState<Message>(null)
+  const [exportMessage, setExportMessage] = useState<Message>(null)
   const [newPassword, setNewPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [editingPassword, setEditingPassword] = useState(false)
   const [updatingPassword, setUpdatingPassword] = useState(false)
   const updatePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (newPassword.length < 6) { setMessage({ tone: 'error', text: 'Use at least six characters.' }); return }
-    if (newPassword !== confirmation) { setMessage({ tone: 'error', text: 'The passwords do not match.' }); return }
+    if (newPassword.length < 6) { setPasswordMessage({ tone: 'error', text: 'Use at least six characters.' }); return }
+    if (newPassword !== confirmation) { setPasswordMessage({ tone: 'error', text: 'The passwords do not match.' }); return }
     setUpdatingPassword(true)
-    setMessage(null)
+    setPasswordMessage(null)
     const { error } = await supabase!.auth.updateUser({ password: newPassword })
     setUpdatingPassword(false)
-    if (error) { setMessage({ tone: 'error', text: 'We could not update your password. Please try again.' }); return }
+    if (error) { setPasswordMessage({ tone: 'error', text: 'We could not update your password. Please try again.' }); return }
     setNewPassword('')
     setConfirmation('')
-    setMessage({ tone: 'success', text: 'Password updated. Your account is secure.' })
+    setEditingPassword(false)
+    setPasswordMessage({ tone: 'success', text: 'Password updated.' })
+  }
+  const cancelPasswordChange = () => {
+    setNewPassword('')
+    setConfirmation('')
+    setPasswordMessage(null)
+    setEditingPassword(false)
   }
   const downloadRecords = (format: 'csv' | 'json') => {
     const rows = exportRows(records)
-    if (!rows.length) { setMessage({ tone: 'error', text: 'There are no saved notes to export yet.' }); return }
+    if (!rows.length) { setExportMessage({ tone: 'error', text: 'There are no saved notes to export yet.' }); return }
 
     const content = format === 'json'
       ? JSON.stringify({ exported_at: new Date().toISOString(), records: rows }, null, 2)
@@ -627,7 +636,34 @@ function Settings({ email, theme, setTheme, records, requestLogout }: { email: s
     link.click()
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
-    setMessage({ tone: 'success', text: `${format.toUpperCase()} export downloaded.` })
+    setExportMessage({ tone: 'success', text: `${format.toUpperCase()} export downloaded.` })
   }
   const hasRecords = exportRows(records).length > 0
-  return <><header><div><h1>Account</h1><p>{email}</p></div></header><section className="settings"><p>Manage your account and keep a private copy of your notes.</p><div className="account-setting"><b><UserRound size={15} aria-hidden />Signed in</b><p className="account-email">{email}</p><small>Your notes are linked to this account.</small></div><div className="appearance-setting"><b>{theme === 'dark' ? <Moon size={15} aria-hidden /> : <Sun size={15} aria-hidden />}Appearance</b><small>Choose the view that is easiest on your eyes.</small><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div><div className="settings-password"><b><KeyRound size={15} aria-hidden />Password</b><small>Set a new password while you are signed in.</small><form className="settings-password-form" onSubmit={(event) => void updatePassword(event)}><label><span>New password</span><input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={6} required /></label><label><span>Confirm new password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={6} required /></label><button className="primary" disabled={updatingPassword}><KeyRound size={16} aria-hidden />{updatingPassword ? 'Updating…' : 'Update password'}</button></form></div><div className="settings-export"><b><Download size={15} aria-hidden />Export your notes</b><small>Download every saved green and red note. The file is assembled in this browser.</small><div className="export-actions" aria-label="Download your notes"><button className="quiet-button" type="button" onClick={() => downloadRecords('csv')} disabled={!hasRecords}><FileSpreadsheet size={16} aria-hidden />CSV</button><button className="quiet-button" type="button" onClick={() => downloadRecords('json')} disabled={!hasRecords}><FileJson size={16} aria-hidden />JSON</button></div></div><div className="privacy-setting"><b><ShieldCheck size={15} aria-hidden />Privacy</b><small>Only the records tied to your signed-in account are retrieved in GreenRed.</small></div><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message settings-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><div className="sign-out-setting"><b><LogOut size={15} aria-hidden />Session</b><small>Sign out of this device. Your saved notes remain in your account.</small><button className="danger" type="button" onClick={requestLogout}><LogOut size={15} aria-hidden />Sign out of GreenRed</button></div></section></> }
+  return <>
+    <header className="settings-header"><div><h1>Settings</h1><p>Choose what feels right for your private record.</p></div></header>
+    <section className="settings" aria-label="Account settings">
+      <section className="settings-row account-setting">
+        <div className="settings-row-title"><h2><UserRound size={18} aria-hidden />Account</h2><p>Your record is connected to this signed-in account.</p></div>
+        <div className="settings-row-content"><p className="account-email">{email}</p><small>Saved notes stay linked to this account.</small></div>
+      </section>
+      <section className="settings-row appearance-setting">
+        <div className="settings-row-title"><h2>{theme === 'dark' ? <Moon size={18} aria-hidden /> : <Sun size={18} aria-hidden />}Appearance</h2><p>Choose the view that is easiest on your eyes.</p></div>
+        <div className="settings-row-content"><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div>
+      </section>
+      <section className="settings-row settings-password">
+        <div className="settings-row-title"><h2><KeyRound size={18} aria-hidden />Password</h2><p>Change it only when you need to.</p></div>
+        <div className="settings-row-content">
+          {editingPassword ? <form className="settings-password-form" onSubmit={(event) => void updatePassword(event)}><label><span>New password</span><input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={6} required /></label><label><span>Confirm new password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={6} required /></label><div className="password-actions"><button className="primary" disabled={updatingPassword}><KeyRound size={16} aria-hidden />{updatingPassword ? 'Updating…' : 'Update password'}</button><button className="quiet-button" type="button" onClick={cancelPasswordChange} disabled={updatingPassword}>Cancel</button></div></form> : <button className="quiet-button" type="button" onClick={() => { setPasswordMessage(null); setEditingPassword(true) }}><KeyRound size={16} aria-hidden />Change password</button>}
+          <AnimatePresence mode="wait" initial={false}>{passwordMessage && <motion.p key={passwordMessage.text} className={`status-message settings-message ${passwordMessage.tone}`} {...presence} transition={motionTransition} role={passwordMessage.tone === 'error' ? 'alert' : 'status'}>{passwordMessage.text}</motion.p>}</AnimatePresence>
+        </div>
+      </section>
+      <section className="settings-row settings-export">
+        <div className="settings-row-title"><h2><Download size={18} aria-hidden />Your data</h2><p>Keep a private copy of every note you have saved.</p></div>
+        <div className="settings-row-content"><div className="export-actions" aria-label="Download your notes"><button className="quiet-button" type="button" onClick={() => downloadRecords('csv')} disabled={!hasRecords}><FileSpreadsheet size={16} aria-hidden />Download CSV</button><button className="quiet-button" type="button" onClick={() => downloadRecords('json')} disabled={!hasRecords}><FileJson size={16} aria-hidden />Download JSON</button></div><small className="export-note"><ShieldCheck size={15} aria-hidden />Your export is assembled in this browser.</small><AnimatePresence mode="wait" initial={false}>{exportMessage && <motion.p key={exportMessage.text} className={`status-message settings-message ${exportMessage.tone}`} {...presence} transition={motionTransition} role={exportMessage.tone === 'error' ? 'alert' : 'status'}>{exportMessage.text}</motion.p>}</AnimatePresence></div>
+      </section>
+      <section className="settings-row sign-out-setting">
+        <div className="settings-row-title"><h2><LogOut size={18} aria-hidden />Session</h2><p>Sign out of this device. Your saved notes will remain in your account.</p></div>
+        <div className="settings-row-content"><button className="danger" type="button" onClick={requestLogout}><LogOut size={16} aria-hidden />Sign out</button></div>
+      </section>
+    </section>
+  </> }

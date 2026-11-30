@@ -275,8 +275,8 @@ html[data-theme='dark'] .nav-active { background: #2c5a3d; }
 html[data-theme='dark'] nav button.active { color: #fff; }
 html[data-theme='dark'] .primary, html[data-theme='dark'] .confirmation-safe { background: #eef7ef; color: #142019; }
 html[data-theme='dark'] .primary:not(:disabled):hover, html[data-theme='dark'] .confirmation-safe:not(:disabled):hover { background: #d3e7d6; }
-html[data-theme='dark'] header, html[data-theme='dark'] .summary, html[data-theme='dark'] .settings > div { border-color: #49614c; }
-html[data-theme='dark'] header p, html[data-theme='dark'] .status-message, html[data-theme='dark'] .settings small, html[data-theme='dark'] .reflection-empty { color: #b8cfba; }
+html[data-theme='dark'] header, html[data-theme='dark'] .summary, html[data-theme='dark'] .settings-row { border-color: #49614c; }
+html[data-theme='dark'] header p, html[data-theme='dark'] .status-message, html[data-theme='dark'] .settings-row-content small, html[data-theme='dark'] .settings-row-title > p, html[data-theme='dark'] .reflection-empty { color: #b8cfba; }
 html[data-theme='dark'] .record { color: #eef7ef; }
 html[data-theme='dark'] .record.green { border-color: #70bf8a; }
 html[data-theme='dark'] .record.red { border-color: #ed958e; }
@@ -327,8 +327,8 @@ html[data-theme='dark'] nav button:hover { border-color: #727983; }
 html[data-theme='dark'] .nav-active { background: #2b3036; }
 html[data-theme='dark'] .primary, html[data-theme='dark'] .confirmation-safe { background: #f1f3f5; color: #15171a; }
 html[data-theme='dark'] .primary:not(:disabled):hover, html[data-theme='dark'] .confirmation-safe:not(:disabled):hover { background: #dfe3e8; }
-html[data-theme='dark'] header, html[data-theme='dark'] .summary, html[data-theme='dark'] .settings > div { border-color: #3d4248; }
-html[data-theme='dark'] header p, html[data-theme='dark'] .status-message, html[data-theme='dark'] .settings small, html[data-theme='dark'] .reflection-empty { color: #bac0c8; }
+html[data-theme='dark'] header, html[data-theme='dark'] .summary, html[data-theme='dark'] .settings-row { border-color: #3d4248; }
+html[data-theme='dark'] header p, html[data-theme='dark'] .status-message, html[data-theme='dark'] .settings-row-content small, html[data-theme='dark'] .settings-row-title > p, html[data-theme='dark'] .reflection-empty { color: #bac0c8; }
 html[data-theme='dark'] .record { color: #f1f3f5; }
 html[data-theme='dark'] .record.green { border-color: #57b87a; }
 html[data-theme='dark'] .record.red { border-color: #ee958e; }
