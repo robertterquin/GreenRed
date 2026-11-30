@@ -363,6 +363,12 @@ html[data-theme='dark'] .setup, html[data-theme='dark'] .confirmation-dialog { b
 html[data-theme='dark'] .confirmation-backdrop { background: rgba(0, 0, 0, .72); }
 html[data-theme='dark'] .confirmation-dialog > p, html[data-theme='dark'] .confirmation-dialog small { color: #bac0c8; }
 html[data-theme='dark'] .confirmation-detail { border-color: #3d4248; color: #f1f3f5 !important; }
+html[data-theme='dark'] .status-message.success { color: #74d598; }
+html[data-theme='dark'] .status-message.error { color: #f3a49f; }
+html[data-theme='dark'] .undo-toast { border-color: #565d66; background: #1d2024; color: #f1f3f5; }
+html[data-theme='dark'] .undo-toast span { color: #bac0c8; }
+html[data-theme='dark'] .undo-toast button { border-color: #f1f3f5; background: #f1f3f5; color: #15171a; }
+html[data-theme='dark'] .undo-toast button:not(:disabled):hover { background: #dfe3e8; }
 html[data-theme='dark'] .reflection-day { border-color: #3d4248; color: #f1f3f5; }
 html[data-theme='dark'] .reflection-day:hover { background: #24282d; }
 html[data-theme='dark'] .reflection-note.tone-green b { color: #69d891; }
