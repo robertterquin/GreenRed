@@ -88,7 +88,7 @@ header p { font-size: 12px; margin: 7px 0 0; }
 
 .auth { min-height: 100vh; display: grid; grid-template-columns: 43% 57%; background: #f7f8f2; }
 .auth section:first-child { background: #17231b; color: #eff8ef; padding: 44px; display: flex; flex-direction: column; justify-content: center; }
-.auth h1 { font-size: 46px; max-width: 300px; margin: 115px 0 14px; }
+.auth h1 { font-size: 46px; max-width: min(500px, 100%); margin: 115px 0 14px; }
 .auth p { max-width: 290px; line-height: 1.5; }
 .auth form, .setup { width: min(380px, calc(100% - 48px)); align-self: center; justify-self: center; }
 .setup { display: grid; gap: 15px; }
