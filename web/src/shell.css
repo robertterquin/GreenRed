@@ -1,0 +1,6 @@
+/* A full-screen application shell should own the viewport at every desktop width. */
+.app {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}

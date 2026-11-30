@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { CalendarDays, CheckCircle2, LogOut, NotebookPen, Save, Settings2 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './index.css'
+import './shell.css'
 
 type View = 'today' | 'calendar' | 'reflections' | 'settings'
 type Day = { green: string; red: string }
