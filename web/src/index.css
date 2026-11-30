@@ -16,11 +16,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .brand { display: flex; gap: 8px; align-items: center; font-size: 21px; font-weight: 800; letter-spacing: -.04em; }
 .brand span { width: 17px; height: 17px; border: 1px solid #17231b; background: linear-gradient(90deg, #17683e 0 50%, #b9453f 50%); }
 nav { display: grid; gap: 5px; margin-top: 52px; }
-nav button { border: 1px solid transparent; background: transparent; color: #17231b; padding: 10px 9px; text-align: left; display: flex; gap: 9px; align-items: center; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
-nav button svg { transition: transform 180ms cubic-bezier(.16, 1, .3, 1); }
-nav button:hover { background: #f7f8f2; border-color: #aab8ab; }
-nav button:not(.active):hover svg { transform: translateX(2px); }
-nav button.active { background: #17231b; color: #f7f8f2; font-weight: 800; }
+nav button { position: relative; isolation: isolate; overflow: hidden; border: 1px solid transparent; background: transparent; color: #17231b; padding: 10px 9px; text-align: left; display: flex; gap: 9px; align-items: center; transition: border-color 160ms ease, color 160ms ease; }
+nav button > svg, .nav-label { position: relative; z-index: 1; }
+nav button:hover { border-color: #aab8ab; }
+nav button.active { color: #f7f8f2; font-weight: 800; }
+.nav-active { position: absolute; z-index: 0; inset: 0; background: #17231b; }
 .app > main { padding: 40px 50px; }
 
 header { display: flex; justify-content: space-between; align-items: end; gap: 16px; border-bottom: 1px solid #aab8ab; padding: 13px 0 19px; }
@@ -48,9 +48,10 @@ header p { font-size: 12px; margin: 7px 0 0; }
 .mini-month-control { border: 0; background: transparent; color: #17231b; display: grid; place-items: center; padding: 2px; transition: color 150ms ease; }
 .mini-month-control:hover { color: #17683e; }
 .minical { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.minical button { aspect-ratio: 1; border: 1px solid #aab8ab; background: transparent; color: #17231b; display: grid; place-items: center; font-size: 9px; padding: 0; transition: background-color 160ms ease, border-color 160ms ease, outline-color 160ms ease; }
+.minical button { position: relative; aspect-ratio: 1; border: 1px solid #aab8ab; background: transparent; color: #17231b; display: grid; place-items: center; font-size: 9px; padding: 0; transition: background-color 160ms ease, border-color 160ms ease; }
 .minical button:hover { border-color: #17231b; }
-.minical button.selected { outline: 2px solid #17231b; outline-offset: 2px; animation: day-selected 220ms cubic-bezier(.16, 1, .3, 1); }
+.selected-day-marker { position: absolute; inset: -2px; border: 2px solid #17231b; pointer-events: none; }
+.date-number { position: relative; z-index: 1; }
 .green { background: #d6eddc; }
 .red { background: #f5dcd8; }
 .both { background: linear-gradient(90deg, #d6eddc 0 50%, #f5dcd8 50%); }
@@ -66,7 +67,9 @@ header p { font-size: 12px; margin: 7px 0 0; }
 .auth section:first-child { background: #17231b; color: #eff8ef; padding: 44px; display: flex; flex-direction: column; justify-content: center; }
 .auth h1 { font-size: 46px; max-width: 300px; margin: 115px 0 14px; }
 .auth p { max-width: 290px; line-height: 1.5; }
-.auth form, .setup { width: min(380px, calc(100% - 48px)); align-self: center; justify-self: center; display: grid; gap: 15px; }
+.auth form, .setup { width: min(380px, calc(100% - 48px)); align-self: center; justify-self: center; }
+.setup { display: grid; gap: 15px; }
+.auth-fields { display: grid; gap: 15px; }
 .auth label { display: grid; gap: 6px; font-size: 11px; font-weight: 800; }
 .field-label { display: flex; align-items: center; gap: 6px; }
 .auth input { min-height: 43px; border: 1px solid #aab8ab; padding: 10px; border-radius: 4px; transition: border-color 160ms ease, background-color 160ms ease; }
@@ -91,11 +94,6 @@ header p { font-size: 12px; margin: 7px 0 0; }
   .auth { grid-template-columns: 1fr; }
   .auth section:first-child { display: none; }
   .auth form, .setup { padding: 40px 24px; width: 100%; }
-}
-
-@keyframes day-selected {
-  from { outline-offset: 5px; }
-  to { outline-offset: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
