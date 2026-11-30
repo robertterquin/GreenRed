@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Send, Settings as SettingsIcon, Sun, Trash2, UserPlus } from 'lucide-react'
@@ -29,6 +29,12 @@ const isoToday = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+const shiftDate = (date: string, offset: number) => {
+  const next = new Date(`${date}T12:00:00`)
+  next.setDate(next.getDate() + offset)
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
+}
+
 const mark = (day?: Day) => day?.green && day?.red ? 'both' : day?.green ? 'green' : day?.red ? 'red' : 'open'
 const label = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T12:00:00`))
 const storedTheme = (): Theme => {
@@ -53,8 +59,14 @@ export default function App() {
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
   const [confirmingAction, setConfirmingAction] = useState(false)
   const [confirmationError, setConfirmationError] = useState('')
+  const draftRef = useRef(draft)
+  const selectedRef = useRef(selected)
+  const failedAutoSaveRef = useRef<string | null>(null)
   const savedDay = records[selected] ?? emptyDay
   const isDirty = draft.green !== savedDay.green || draft.red !== savedDay.red
+
+  useEffect(() => { draftRef.current = draft }, [draft])
+  useEffect(() => { selectedRef.current = selected }, [selected])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -92,6 +104,7 @@ export default function App() {
 
     const loadRecords = async () => {
       setLoadingRecords(true)
+      setStatus(null)
       const { data, error } = await client
         .from('daily_records')
         .select('entry_date, green_note, red_note')
@@ -148,9 +161,93 @@ export default function App() {
   }
 
   const updateDraft = (nextDraft: Day) => {
+    failedAutoSaveRef.current = null
     setDraft(nextDraft)
     setStatus(null)
   }
+
+  const persistRecord = useCallback(async (date: string, value: Day, source: 'auto' | 'manual') => {
+    const client = supabase
+    if (!client || !session) return false
+
+    const green = value.green.trim()
+    const red = value.red.trim()
+    if (!green && !red) return false
+
+    const draftKey = `${date}\u0000${value.green}\u0000${value.red}`
+    setSaving(true)
+    setStatus(null)
+
+    try {
+      const { data, error } = await client.from('daily_records').upsert({
+        user_id: session.user.id,
+        entry_date: date,
+        green_note: green,
+        red_note: red,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id,entry_date' }).select('entry_date, green_note, red_note').single()
+
+      if (error || !data) throw error ?? new Error('No record was returned.')
+      const saved = { green: data.green_note, red: data.red_note }
+      setRecords((current) => ({ ...current, [data.entry_date]: saved }))
+      if (selectedRef.current === date && draftRef.current.green === value.green && draftRef.current.red === value.red) setDraft(saved)
+      failedAutoSaveRef.current = null
+      setStatus({ tone: 'success', text: 'Saved' })
+      return true
+    } catch {
+      if (source === 'auto') failedAutoSaveRef.current = draftKey
+      setStatus({ tone: 'error', text: 'This record could not be saved. Check your connection and try again.' })
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }, [session])
+
+  const save = useCallback(async () => {
+    const green = draft.green.trim()
+    const red = draft.red.trim()
+
+    if (!green && !red) {
+      if (records[selected]) {
+        setConfirmationError('')
+        setPendingAction({ type: 'remove-record' })
+      } else {
+        setStatus({ tone: 'success', text: 'Nothing to save yet.' })
+      }
+      return
+    }
+
+    await persistRecord(selected, draft, 'manual')
+  }, [draft, persistRecord, records, selected])
+
+  useEffect(() => {
+    if (!isDirty || loadingRecords || saving) return
+    if (!draft.green.trim() && !draft.red.trim()) return
+
+    const draftKey = `${selected}\u0000${draft.green}\u0000${draft.red}`
+    if (failedAutoSaveRef.current === draftKey) return
+
+    const timer = window.setTimeout(() => { void persistRecord(selected, draft, 'auto') }, 900)
+    return () => window.clearTimeout(timer)
+  }, [draft, isDirty, loadingRecords, persistRecord, saving, selected])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (view !== 'today' || pendingAction) return
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        if (isDirty && !loadingRecords && !saving) { event.preventDefault(); void save() }
+        return
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      const shortcut = event.key.toLowerCase()
+      if (shortcut !== 'g' && shortcut !== 'r') return
+      const note = document.querySelector<HTMLTextAreaElement>(`textarea[data-note="${shortcut === 'g' ? 'green' : 'red'}"]`)
+      if (note) { event.preventDefault(); note.focus() }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isDirty, loadingRecords, pendingAction, save, saving, view])
 
   const removeRecord = async () => {
     const client = supabase
@@ -174,47 +271,6 @@ export default function App() {
     setDraft(emptyDay)
     setStatus({ tone: 'success', text: 'Blank record removed.' })
     setPendingAction(null)
-  }
-
-  const save = async () => {
-    const client = supabase
-    if (!client || !session) return
-
-    const green = draft.green.trim()
-    const red = draft.red.trim()
-    const existing = Boolean(records[selected])
-
-    if (!green && !red && existing) {
-      setConfirmationError('')
-      setPendingAction({ type: 'remove-record' })
-      return
-    }
-
-    setSaving(true)
-    setStatus(null)
-
-    try {
-      if (green || red) {
-        const { data, error } = await client.from('daily_records').upsert({
-          user_id: session.user.id,
-          entry_date: selected,
-          green_note: green,
-          red_note: red,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id,entry_date' }).select('entry_date, green_note, red_note').single()
-
-        if (error || !data) throw error ?? new Error('No record was returned.')
-        setRecords((current) => ({ ...current, [data.entry_date]: { green: data.green_note, red: data.red_note } }))
-        setDraft({ green: data.green_note, red: data.red_note })
-        setStatus({ tone: 'success', text: 'Saved to your private record.' })
-      } else {
-        setStatus({ tone: 'success', text: 'Nothing to save yet.' })
-      }
-    } catch {
-      setStatus({ tone: 'error', text: 'This record could not be saved. Check your connection and try again.' })
-    } finally {
-      setSaving(false)
-    }
   }
 
   const cancelPendingAction = () => {
@@ -367,19 +423,20 @@ function BrandMark() { return <svg className="brand-mark" viewBox="0 0 24 24" ar
 function Brand() { return <div className="brand"><BrandMark />greenred</div> }
 
 function Today({ selected, draft, setDraft, save, saving, loading, status, isDirty, records, selectDate }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; selectDate: (date: string) => void }) {
-  const message = status?.text ?? (loading ? 'Loading your private record…' : isDirty ? 'Unsaved changes' : records[selected] ? 'Saved private record' : 'This day is open')
+  const clearingRecord = !draft.green.trim() && !draft.red.trim() && Boolean(records[selected])
+  const message = status?.text ?? (loading ? 'Loading your private record…' : saving ? 'Saving…' : isDirty ? clearingRecord ? 'Save to remove this record.' : 'Changes waiting to save…' : records[selected] ? 'Saved' : 'This day is open')
 
   return <>
     <header className="today-header">
       <div><time className="today-date">{label(selected)}</time><h1>How did the day hold you?</h1><p>What went well and what felt hard can live together.</p></div>
-      <AnimatePresence mode="wait" initial={false}><motion.small key={`${selected}-${message}`} className={`status-message ${status?.tone ?? ''}`} {...dayPresence} transition={motionTransition} aria-live="polite">{message}</motion.small></AnimatePresence>
+      <div className="today-actions"><AnimatePresence mode="wait" initial={false}><motion.small key={`${selected}-${message}`} className={`status-message ${status?.tone ?? ''}`} {...dayPresence} transition={motionTransition} aria-live="polite">{message}</motion.small></AnimatePresence><div className="today-navigation"><button className="quiet-button" type="button" onClick={() => selectDate(shiftDate(selected, -1))} aria-label="Open yesterday"><ChevronLeft size={15} aria-hidden />Yesterday</button><button className="quiet-button" type="button" onClick={() => selectDate(isoToday())}><CalendarDays size={15} aria-hidden />Today</button></div></div>
     </header>
     <div className="split">
       <AnimatePresence mode="wait" initial={false}>
         <motion.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
-          <article className="record green"><label><b>GREEN / WHAT WENT WELL</b><textarea value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading || saving} /></label></article>
-          <article className="record red"><label><b>RED / WHAT FELT HARD</b><textarea value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading || saving} /></label></article>
-          <div className="today-save"><small>Your record is private.</small><button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save today’s record'}</button></div>
+          <article className="record green"><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading} /></label></article>
+          <article className="record red"><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading} /></label></article>
+          <div className="today-save"><small>Your record is private. <span className="shortcut-hint">⌘/Ctrl + Enter saves</span></small><button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save now'}</button></div>
         </motion.section>
       </AnimatePresence>
       <Summary selected={selected} records={records} selectDate={selectDate} />

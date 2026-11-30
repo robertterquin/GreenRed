@@ -57,7 +57,9 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 
 .today-date { display: block; margin-bottom: var(--space-2); font-size: 12px; font-weight: 800; }
 .today-header h1 { font-size: 39px; }
-.today-header > .status-message { align-self: end; text-align: right; }
+.today-actions { display: grid; justify-items: end; gap: var(--space-2); }
+.today-actions .status-message { min-height: 18px; text-align: right; }
+.today-navigation { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--space-1); }
 .daily-record { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 
 .record { min-height: 262px; border: 1px solid #17231b; border-radius: var(--radius-surface); background: #fbfcf9; padding: 20px; margin: 0; transition: border-color 180ms ease, background-color 180ms ease; }
@@ -71,6 +73,7 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .record textarea:focus-visible { outline: 0; }
 .today-save { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-top: 1px solid #aab8ab; padding-top: var(--space-3); }
 .today-save small { color: #506252; font-size: 11px; }
+.shortcut-hint { margin-left: var(--space-1); }
 .primary { min-height: 44px; border: 1px solid #17231b; border-radius: var(--radius-control); padding: 10px 16px; background: #17231b; color: #f7f8f2; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background-color 160ms ease, border-color 160ms ease; }
 .primary:not(:disabled):hover { background: #28412f; }
 .primary svg { transition: transform 180ms cubic-bezier(.16, 1, .3, 1); }
@@ -156,7 +159,10 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
   .app > main { padding: 28px 19px calc(96px + env(safe-area-inset-bottom)); }
   header { align-items: flex-start; flex-direction: column; }
   .split { grid-template-columns: 1fr; gap: var(--space-5); }
-  .today-header > .status-message { align-self: flex-start; text-align: left; }
+  .today-actions { width: 100%; justify-items: start; }
+  .today-actions .status-message { text-align: left; }
+  .today-navigation { width: 100%; justify-content: stretch; }
+  .today-navigation .quiet-button { flex: 1; justify-content: center; }
   .daily-record { grid-template-columns: 1fr; gap: var(--space-2); }
   .record { min-height: 0; padding: 18px; }
   .summary { border-left: 0; border-top: 1px solid #aab8ab; padding: var(--space-4) 0 0; }
@@ -164,6 +170,7 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
   .today-header h1 { font-size: 32px; }
   .record textarea { min-height: 112px; }
   .today-save { align-items: stretch; flex-direction: column; padding-top: var(--space-3); }
+  .shortcut-hint { display: none; }
   .today-save .primary { width: 100%; min-height: 48px; }
   .settings, .settings-password-form { max-width: none; }
   .settings-password-form .primary { width: 100%; }
