@@ -88,13 +88,11 @@
   font-size: 13px;
 }
 
-.index-note.tone-green b,
-.pair-note.tone-green b {
+.index-note.tone-green b {
   color: #17683e;
 }
 
-.index-note.tone-red b,
-.pair-note.tone-red b {
+.index-note.tone-red b {
   color: #b9453f;
 }
 
@@ -102,11 +100,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin-top: var(--space-5);
-}
-
-.reflection-index.has-pair {
-  grid-template-columns: minmax(0, 1fr) minmax(290px, .66fr);
-  gap: var(--space-6);
 }
 
 .index-note {
@@ -142,13 +135,11 @@
   font-size: 14px;
 }
 
-.index-note b,
-.pair-note b {
+.index-note b {
   font-style: normal;
 }
 
-.index-note b::before,
-.pair-note b::before {
+.index-note b::before {
   display: inline-block;
   width: 6px;
   height: 6px;
@@ -158,48 +149,6 @@
   content: '';
   vertical-align: 1px;
 }
-
-.reflection-pair {
-  align-self: start;
-  border-radius: var(--radius-surface);
-  background: #17231b;
-  color: #eff8ef;
-  padding: 28px;
-}
-
-.reflection-pair h2 {
-  font-size: 25px;
-  line-height: 1.05;
-}
-
-.reflection-pair > p {
-  margin: 12px 0 22px;
-  color: #cce0ce;
-  font-size: 13px;
-}
-
-.pair-note {
-  display: block;
-  width: 100%;
-  border: 0;
-  border-top: 1px solid #617563;
-  background: transparent;
-  color: #eff8ef;
-  padding: 14px 0;
-  text-align: left;
-  font-size: 13px;
-  line-height: 1.5;
-  transition: color 160ms ease;
-}
-
-.pair-note b {
-  display: block;
-  margin-bottom: 7px;
-  font-size: 10px;
-  letter-spacing: .05em;
-}
-
-.pair-note:hover { color: #fff; }
 
 .reflection-empty {
   color: #506252;
@@ -226,10 +175,6 @@
 
   .quiet-button { min-height: 44px; }
 
-  .reflection-index.has-pair {
-    grid-template-columns: 1fr;
-    gap: 30px;
-  }
 }
 
 html[data-theme='dark'] { color-scheme: dark; color: #eef7ef; background: #0f1711; }
@@ -283,9 +228,6 @@ html[data-theme='dark'] .confirmation-detail { border-color: #49614c; color: #ee
 html[data-theme='dark'] .confirmation-error { color: #f0a49e !important; }
 html[data-theme='dark'] .index-note { border-color: #49614c; color: #eef7ef; }
 html[data-theme='dark'] .index-note:hover { background: #223526; }
-html[data-theme='dark'] .reflection-pair { background: #0d1710; color: #eef7ef; }
-html[data-theme='dark'] .reflection-pair > p { color: #b8cfba; }
-html[data-theme='dark'] .pair-note { border-color: #49614c; color: #eef7ef; }
 
 /* True dark mode: neutral charcoal surfaces; green and red remain semantic accents only. */
 html[data-theme='dark'] { color: #f1f3f5; background: #0b0c0e; }
@@ -325,17 +267,17 @@ html[data-theme='dark'] .theme-track { background: #565d66; }
 html[data-theme='dark'] .theme-track > span { background: #f1f3f5; }
 html[data-theme='dark'] .theme-switch[aria-checked='true'] .theme-track { background: #3f9f65; }
 html[data-theme='dark'] .auth, html[data-theme='dark'] .auth section:first-child { background: #15171a; color: #f1f3f5; }
-html[data-theme='dark'] .auth section:first-child, html[data-theme='dark'] .reflection-pair { background: #0b0c0e; color: #f1f3f5; }
+html[data-theme='dark'] .auth section:first-child { background: #0b0c0e; color: #f1f3f5; }
 html[data-theme='dark'] .auth input, html[data-theme='dark'] .settings-password-form input { border-color: #3d4248; background: #1d2024; color: #f1f3f5; }
 html[data-theme='dark'] .auth input:focus, html[data-theme='dark'] .settings-password-form input:focus { border-color: #74d598; background: #252a2f; }
 html[data-theme='dark'] .settings-password-form label { color: #f1f3f5; }
 html[data-theme='dark'] .setup, html[data-theme='dark'] .confirmation-dialog { border-color: #565d66; background: #1d2024; color: #f1f3f5; }
 html[data-theme='dark'] .confirmation-backdrop { background: rgba(0, 0, 0, .72); }
-html[data-theme='dark'] .confirmation-dialog > p, html[data-theme='dark'] .confirmation-dialog small, html[data-theme='dark'] .reflection-pair > p { color: #bac0c8; }
-html[data-theme='dark'] .confirmation-detail, html[data-theme='dark'] .pair-note { border-color: #3d4248; color: #f1f3f5 !important; }
+html[data-theme='dark'] .confirmation-dialog > p, html[data-theme='dark'] .confirmation-dialog small { color: #bac0c8; }
+html[data-theme='dark'] .confirmation-detail { border-color: #3d4248; color: #f1f3f5 !important; }
 html[data-theme='dark'] .index-note { border-color: #3d4248; color: #f1f3f5; }
 html[data-theme='dark'] .index-note:hover { background: #24282d; }
-html[data-theme='dark'] .index-note.tone-green b, html[data-theme='dark'] .pair-note.tone-green b { color: #69d891; }
-html[data-theme='dark'] .index-note.tone-red b, html[data-theme='dark'] .pair-note.tone-red b { color: #f0a29d; }
+html[data-theme='dark'] .index-note.tone-green b { color: #69d891; }
+html[data-theme='dark'] .index-note.tone-red b { color: #f0a29d; }
 html[data-theme='dark'] .record.green:focus-within { outline-color: #57b87a; }
 html[data-theme='dark'] .record.red:focus-within { outline-color: #ee958e; }
