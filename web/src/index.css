@@ -32,7 +32,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .app { max-width: 1240px; min-height: 100vh; margin: auto; display: grid; grid-template-columns: 190px 1fr; background: #f7f8f2; }
 .app > aside { padding: 30px 16px; background: #e4ebe1; border-right: 1px solid #aab8ab; display: flex; flex-direction: column; }
 .brand { display: flex; gap: 8px; align-items: center; font-size: 21px; font-weight: 800; letter-spacing: -.04em; }
-.brand span { width: 17px; height: 17px; border: 1px solid #17231b; background: linear-gradient(90deg, #17683e 0 50%, #b9453f 50%); }
+.brand-mark { width: 19px; height: 19px; flex: none; }
 nav { display: grid; gap: 5px; margin-top: 52px; }
 nav button { position: relative; isolation: isolate; overflow: hidden; border: 1px solid transparent; background: transparent; color: #17231b; padding: 10px 9px; text-align: left; display: flex; gap: 9px; align-items: center; transition: border-color 160ms ease, color 160ms ease; }
 nav button > svg, .nav-label { position: relative; z-index: 1; }
