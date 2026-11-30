@@ -95,7 +95,7 @@
 }
 
 .reflection-feed {
-  width: min(100%, 880px);
+  width: 100%;
 }
 
 .reflection-tools {
