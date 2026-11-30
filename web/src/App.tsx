@@ -381,7 +381,20 @@ function Reflections({ selected, records, open }: { selected: string; records: R
   const moveMonth = (offsetBy: number) => setCursor(new Date(year, month - 1 + offsetBy, 1))
   const jumpToToday = () => { const today = isoToday(); setCursor(new Date(`${today.slice(0, 7)}-01T12:00:00`)) }
 
-  return <><header className="calendar-header"><div><h1>Read the month back.</h1><p>Your notes, in date order.</p></div><div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{monthName}</strong><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button><button className="quiet-button" type="button" onClick={jumpToToday}><CalendarDays size={15} aria-hidden />Today</button></div></header><AnimatePresence mode="wait" initial={false}><motion.div key={monthPrefix} className={`reflection-index ${bothEntry ? 'has-pair' : ''}`} {...presence} transition={motionTransition}><section aria-label="Notes">{notes.length ? notes.map((note, index) => <motion.button className={`index-note ${note.tone}`} type="button" onClick={() => open(note.date)} key={`${note.date}-${note.tone}`} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${note.date}T12:00:00`))}</time><p><b>{note.tone.toUpperCase()} — </b>{note.text}</p></motion.button>) : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>No notes this month.</motion.p>}</section>{bothEntry && <section className="reflection-pair"><h2>One day, both inks.</h2><p>{label(bothEntry[0])}</p><button type="button" className="pair-note green" onClick={() => open(bothEntry[0])}><b>GREEN</b>{bothEntry[1].green}</button><button type="button" className="pair-note red" onClick={() => open(bothEntry[0])}><b>RED</b>{bothEntry[1].red}</button></section>}</motion.div></AnimatePresence></> }
+  return <>
+    <header className="calendar-header">
+      <div><h1>Read the month back.</h1><p>Your notes, in date order.</p></div>
+      <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{monthName}</strong><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button><button className="quiet-button" type="button" onClick={jumpToToday}><CalendarDays size={15} aria-hidden />Today</button></div>
+    </header>
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div key={monthPrefix} className={`reflection-index ${bothEntry ? 'has-pair' : ''}`} {...presence} transition={motionTransition}>
+        <section aria-label="Notes">
+          {notes.length ? notes.map((note, index) => <motion.button className={`index-note tone-${note.tone}`} type="button" onClick={() => open(note.date)} key={`${note.date}-${note.tone}`} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${note.date}T12:00:00`))}</time><p><b>{note.tone.toUpperCase()}</b><span>{note.text}</span></p></motion.button>) : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>No notes this month.</motion.p>}
+        </section>
+        {bothEntry && <section className="reflection-pair"><h2>One day, both inks.</h2><p>{label(bothEntry[0])}</p><button type="button" className="pair-note tone-green" onClick={() => open(bothEntry[0])}><b>GREEN</b>{bothEntry[1].green}</button><button type="button" className="pair-note tone-red" onClick={() => open(bothEntry[0])}><b>RED</b>{bothEntry[1].red}</button></section>}
+      </motion.div>
+    </AnimatePresence>
+  </> }
 function Settings({ email, theme, setTheme, requestLogout }: { email: string; theme: Theme; setTheme: (theme: Theme) => void; requestLogout: () => void }) {
   const [message, setMessage] = useState<Message>(null)
   const [newPassword, setNewPassword] = useState('')
