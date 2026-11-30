@@ -1,0 +1,13 @@
+{
+  "name": "greenred",
+  "private": true,
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=web",
+    "build": "npm run build --workspace=web",
+    "lint": "npm run lint --workspace=web",
+    "preview": "npm run preview --workspace=web"
+  }
+}

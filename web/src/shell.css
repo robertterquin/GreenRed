@@ -4,3 +4,18 @@
   max-width: none;
   margin: 0;
 }
+
+.status-message {
+  display: block;
+  max-width: 42ch;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.status-message.error {
+  color: #9a302b;
+}
+
+.status-message.success {
+  color: #17683e;
+}
