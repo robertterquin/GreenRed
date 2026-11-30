@@ -264,3 +264,52 @@ html[data-theme='dark'] .index-note:hover { background: #223526; }
 html[data-theme='dark'] .reflection-pair { background: #0d1710; color: #eef7ef; }
 html[data-theme='dark'] .reflection-pair > p { color: #b8cfba; }
 html[data-theme='dark'] .pair-note { border-color: #49614c; color: #eef7ef; }
+
+/* True dark mode: neutral charcoal surfaces; green and red remain semantic accents only. */
+html[data-theme='dark'] { color: #f1f3f5; background: #0b0c0e; }
+html[data-theme='dark'] body { background: #0b0c0e; }
+html[data-theme='dark'] .app { background: #15171a; }
+html[data-theme='dark'] .app > aside { background: #101215; border-color: #3d4248; }
+html[data-theme='dark'] nav button { color: #f1f3f5; }
+html[data-theme='dark'] nav button:hover { border-color: #727983; }
+html[data-theme='dark'] .nav-active { background: #2b3036; }
+html[data-theme='dark'] .primary, html[data-theme='dark'] .confirmation-safe { background: #f1f3f5; color: #15171a; }
+html[data-theme='dark'] .primary:not(:disabled):hover, html[data-theme='dark'] .confirmation-safe:not(:disabled):hover { background: #dfe3e8; }
+html[data-theme='dark'] header, html[data-theme='dark'] .summary, html[data-theme='dark'] .settings > div { border-color: #3d4248; }
+html[data-theme='dark'] header p, html[data-theme='dark'] .status-message, html[data-theme='dark'] .settings small, html[data-theme='dark'] .reflection-empty { color: #bac0c8; }
+html[data-theme='dark'] .record { color: #f1f3f5; }
+html[data-theme='dark'] .record.green { border-color: #57b87a; }
+html[data-theme='dark'] .record.red { border-color: #ee958e; }
+html[data-theme='dark'] .record.green, html[data-theme='dark'] .record.green:focus-within { background: #173c29; }
+html[data-theme='dark'] .record.red, html[data-theme='dark'] .record.red:focus-within { background: #452726; }
+html[data-theme='dark'] .record textarea { color: #f1f3f5; }
+html[data-theme='dark'] .record textarea::placeholder { color: #c1c7cf; }
+html[data-theme='dark'] .mini-month-control, html[data-theme='dark'] .minical button, html[data-theme='dark'] .icon-control, html[data-theme='dark'] .quiet-button { color: #f1f3f5; }
+html[data-theme='dark'] .minical button, html[data-theme='dark'] .icon-control, html[data-theme='dark'] .quiet-button { border-color: #3d4248; }
+html[data-theme='dark'] .mini-month-control:hover { color: #74d598; }
+html[data-theme='dark'] .icon-control:hover, html[data-theme='dark'] .quiet-button:hover, html[data-theme='dark'] .theme-switch:hover { background: #24282d; border-color: #727983; }
+html[data-theme='dark'] .selected-day-marker { border-color: #f1f3f5; }
+html[data-theme='dark'] .green { background: #173c29; }
+html[data-theme='dark'] .red { background: #452726; }
+html[data-theme='dark'] .both { background: linear-gradient(90deg, #173c29 0 50%, #452726 50%); }
+html[data-theme='dark'] .minical button.green { background: #173c29; }
+html[data-theme='dark'] .minical button.red { background: #452726; }
+html[data-theme='dark'] .minical button.both { background: linear-gradient(90deg, #173c29 0 50%, #452726 50%); }
+html[data-theme='dark'] .text-button, html[data-theme='dark'] .setup code { color: #74d598; }
+html[data-theme='dark'] .text-button:hover { color: #a8e5bc; }
+html[data-theme='dark'] .danger, html[data-theme='dark'] .confirmation-text, html[data-theme='dark'] .confirmation-error { color: #f3a49f !important; }
+html[data-theme='dark'] .theme-switch { border-color: #3d4248; color: #f1f3f5; }
+html[data-theme='dark'] .theme-track { background: #565d66; }
+html[data-theme='dark'] .theme-track > span { background: #f1f3f5; }
+html[data-theme='dark'] .theme-switch[aria-checked='true'] .theme-track { background: #3f9f65; }
+html[data-theme='dark'] .auth, html[data-theme='dark'] .auth section:first-child { background: #15171a; color: #f1f3f5; }
+html[data-theme='dark'] .auth section:first-child, html[data-theme='dark'] .reflection-pair { background: #0b0c0e; color: #f1f3f5; }
+html[data-theme='dark'] .auth input, html[data-theme='dark'] .settings-password-form input { border-color: #3d4248; background: #1d2024; color: #f1f3f5; }
+html[data-theme='dark'] .auth input:focus, html[data-theme='dark'] .settings-password-form input:focus { border-color: #74d598; background: #252a2f; }
+html[data-theme='dark'] .settings-password-form label { color: #f1f3f5; }
+html[data-theme='dark'] .setup, html[data-theme='dark'] .confirmation-dialog { border-color: #565d66; background: #1d2024; color: #f1f3f5; }
+html[data-theme='dark'] .confirmation-backdrop { background: rgba(0, 0, 0, .72); }
+html[data-theme='dark'] .confirmation-dialog > p, html[data-theme='dark'] .confirmation-dialog small, html[data-theme='dark'] .reflection-pair > p { color: #bac0c8; }
+html[data-theme='dark'] .confirmation-detail, html[data-theme='dark'] .pair-note { border-color: #3d4248; color: #f1f3f5 !important; }
+html[data-theme='dark'] .index-note { border-color: #3d4248; color: #f1f3f5; }
+html[data-theme='dark'] .index-note:hover { background: #24282d; }
