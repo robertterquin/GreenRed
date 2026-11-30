@@ -481,6 +481,18 @@ function Reflections({ selected, records }: { selected: string; records: Records
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
   const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor)
   const entries = Object.entries(records).filter(([date, entry]) => date.startsWith(monthPrefix) && (entry.green || entry.red)).sort(([first], [second]) => first.localeCompare(second))
+  const bothNoteDays = entries.filter(([, entry]) => Boolean(entry.green && entry.red)).length
+  const greenNoteDays = entries.filter(([, entry]) => Boolean(entry.green)).length
+  const redNoteDays = entries.filter(([, entry]) => Boolean(entry.red)).length
+  const recapPrompt = bothNoteDays > 0
+    ? 'Some days held both a bright moment and something hard. Both can be true.'
+    : greenNoteDays > 0 && redNoteDays === 0
+      ? 'What went well has a place to stay.'
+      : redNoteDays > 0 && greenNoteDays === 0
+        ? 'Hard days deserve a place to be named.'
+        : entries.length > 0
+          ? 'Your notes do not need to add up to anything.'
+          : 'There is still room to begin, whenever you want to.'
   const searchTerm = query.trim().toLocaleLowerCase()
   const matchingEntries = entries.filter(([date, entry]) => {
     const hasFilterMatch = filter === 'all'
@@ -497,6 +509,7 @@ function Reflections({ selected, records }: { selected: string; records: Records
       <div><h1>Read the month back.</h1><p>Your notes, in date order.</p></div>
       <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{monthName}</strong><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>
     </header>
+    <section className="monthly-recap" aria-label={`${monthName} recap`}><div><h2>{entries.length ? `You left yourself notes on ${entries.length} ${entries.length === 1 ? 'day' : 'days'} this month.` : 'Nothing was written this month.'}</h2>{bothNoteDays > 0 && <p>{bothNoteDays === 1 ? 'One day held both green and red notes.' : `${bothNoteDays} days held both green and red notes.`}</p>}</div><p className="recap-prompt">{recapPrompt}</p></section>
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
         <section className="reflection-feed" aria-label="Notes">

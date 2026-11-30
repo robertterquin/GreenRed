@@ -94,8 +94,35 @@
   margin-top: var(--space-5);
 }
 
+.monthly-recap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, .72fr);
+  gap: var(--space-5);
+  border-bottom: 1px solid #c4cec5;
+  padding: var(--space-4) 0;
+}
+
+.monthly-recap h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -.03em;
+}
+
+.monthly-recap p {
+  margin: 7px 0 0;
+  color: #506252;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.monthly-recap .recap-prompt {
+  margin: 0;
+  align-self: center;
+}
+
 .reflection-feed {
   width: 100%;
+  margin-top: var(--space-4);
 }
 
 .reflection-tools {
@@ -230,6 +257,7 @@
   .quiet-button { min-height: 44px; }
 
   .reflection-tools { align-items: stretch; flex-direction: column; }
+  .monthly-recap { grid-template-columns: 1fr; gap: var(--space-2); }
   .reflection-filters { display: grid; grid-template-columns: repeat(4, 1fr); }
   .reflection-filters button { padding: 7px 4px; text-align: center; }
   .reflection-day { grid-template-columns: 70px minmax(0, 1fr); gap: 10px; padding: 17px 0; }
@@ -346,6 +374,8 @@ html[data-theme='dark'] .record.red:focus-within { outline-color: #ee958e; }
 html[data-theme='dark'] .calendar-weekdays, html[data-theme='dark'] .calendar-key { color: #bac0c8; }
 html[data-theme='dark'] .calendar-key-swatch { border-color: #3d4248; }
 html[data-theme='dark'] .reflection-search input { border-color: #3d4248; background: #101215; color: #f1f3f5; }
+html[data-theme='dark'] .monthly-recap { border-color: #3d4248; }
+html[data-theme='dark'] .monthly-recap p { color: #bac0c8; }
 html[data-theme='dark'] .reflection-search input::placeholder, html[data-theme='dark'] .reflection-search > svg, html[data-theme='dark'] .reflection-empty span { color: #bac0c8; }
 html[data-theme='dark'] .reflection-search input:focus { border-color: #74d598; background: #1d2024; }
 html[data-theme='dark'] .reflection-filters button { border-color: #3d4248; color: #bac0c8; }
