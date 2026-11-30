@@ -286,33 +286,16 @@ function Reflections({ selected, records, open }: { selected: string; records: R
   const year = cursor.getFullYear()
   const month = cursor.getMonth() + 1
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
-  const days = new Date(year, month, 0).getDate()
-  const offset = (new Date(year, month - 1, 1).getDay() + 6) % 7
   const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor)
-  const entries = Object.entries(records).filter(([date]) => date.startsWith(monthPrefix))
-  const counts = entries.reduce((result, [, entry]) => ({
-    green: result.green + Number(Boolean(entry.green)),
-    red: result.red + Number(Boolean(entry.red)),
-    both: result.both + Number(Boolean(entry.green && entry.red)),
-  }), { green: 0, red: 0, both: 0 })
-  const recordCount = entries.length
-  const reading = recordCount === 0
-    ? { title: 'This month is still open.', body: 'No days are recorded here yet. You can begin with one honest note whenever you want.' }
-    : counts.both > 0
-      ? { title: `${counts.both} ${counts.both === 1 ? 'day held' : 'days held'} both inks.`, body: `${recordCount} ${recordCount === 1 ? 'day is' : 'days are'} recorded: ${counts.green} green and ${counts.red} red entries.` }
-      : counts.green > 0 && counts.red > 0
-        ? { title: 'This month holds both colours.', body: `${recordCount} ${recordCount === 1 ? 'day is' : 'days are'} recorded: ${counts.green} green and ${counts.red} red entries.` }
-        : counts.green > 0
-          ? { title: 'Only green entries are recorded here so far.', body: `${recordCount} ${recordCount === 1 ? 'day is' : 'days are'} recorded. Red remains available whenever it is useful.` }
-          : { title: 'Only red entries are recorded here so far.', body: `${recordCount} ${recordCount === 1 ? 'day is' : 'days are'} recorded. Green remains available whenever it is useful.` }
-
+  const entries = Object.entries(records).filter(([date]) => date.startsWith(monthPrefix)).sort(([first], [second]) => first.localeCompare(second))
+  const notes = entries.flatMap(([date, entry]) => [entry.green && { date, tone: 'green' as const, text: entry.green }, entry.red && { date, tone: 'red' as const, text: entry.red }].filter(Boolean) as { date: string; tone: 'green' | 'red'; text: string }[])
+  const greenCount = notes.filter((note) => note.tone === 'green').length
+  const redCount = notes.filter((note) => note.tone === 'red').length
+  const bothEntry = [...entries].reverse().find(([, entry]) => entry.green && entry.red)
   const moveMonth = (offsetBy: number) => setCursor(new Date(year, month - 1 + offsetBy, 1))
-  const jumpToToday = () => {
-    const today = isoToday()
-    setCursor(new Date(`${today.slice(0, 7)}-01T12:00:00`))
-  }
+  const jumpToToday = () => { const today = isoToday(); setCursor(new Date(`${today.slice(0, 7)}-01T12:00:00`)) }
 
-  return <><header className="calendar-header"><div><div className="calendar-title"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><h1>{monthName}</h1><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div><p>{recordCount ? `${recordCount} ${recordCount === 1 ? 'record' : 'records'} this month` : 'No records this month'}</p></div><button className="quiet-button" type="button" onClick={jumpToToday}>Today</button></header><div className="split reflections"><section><h2>The month, day by day.</h2><p>Select a day to open its private record.</p><div className="calendar-legend" aria-label="Reflection legend"><span className="green">Green</span><span className="red">Red</span><span className="both">Both</span><span className="open">Open</span></div><div className="reflection-week">Mon Tue Wed Thu Fri Sat Sun</div><div className="reflection-timeline">{Array.from({ length: offset }, (_, index) => <i key={`blank-${index}`} />)}{Array.from({ length: days }, (_, index) => { const date = `${monthPrefix}-${String(index + 1).padStart(2, '0')}`; const state = mark(records[date]); return <button className={`${state} ${date === selected ? 'selected' : ''}`} type="button" key={date} onClick={() => open(date)} aria-label={`${label(date)}: ${state === 'both' ? 'green and red' : state === 'open' ? 'open' : state} record`}>{index + 1}</button> })}</div></section><section className="reading"><h2>{reading.title}</h2><p>{reading.body}</p></section></div></> }
+  return <><header className="calendar-header"><div><h1>Read the month back.</h1><p>An index of what you chose to keep—without turning it into a score.</p></div><div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{monthName}</strong><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button><button className="quiet-button" type="button" onClick={jumpToToday}>Today</button></div></header><section className="reflection-counts"><div><b>{entries.length}</b><span>days recorded</span></div><div><b><i>{greenCount}</i> / <em>{redCount}</em></b><span>green / red notes</span></div><div><b>{entries.filter(([, entry]) => entry.green && entry.red).length}</b><span>days held both inks</span></div></section><div className="reflection-index"><section><div className="index-heading"><h2>Note index</h2><small>OLDEST FIRST</small></div>{notes.length ? notes.map((note) => <button className={`index-note ${note.tone}`} type="button" onClick={() => open(note.date)} key={`${note.date}-${note.tone}`}><time>{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${note.date}T12:00:00`))}</time><p><b>{note.tone.toUpperCase()} — </b>{note.text}</p></button>) : <p className="reflection-empty">No notes yet. The first one can be small.</p>}</section><section className="reflection-pair">{bothEntry ? <><h2>One day, both inks.</h2><p>{label(bothEntry[0])}</p><button type="button" className="pair-note green" onClick={() => open(bothEntry[0])}><b>GREEN</b>{bothEntry[1].green}</button><button type="button" className="pair-note red" onClick={() => open(bothEntry[0])}><b>RED</b>{bothEntry[1].red}</button></> : <><h2>No day holds both inks yet.</h2><p>When it happens, the two notes will appear together here.</p></>}</section></div><p className="reflection-footnote">The Calendar answers “when?” This page answers “what did I write?”</p></> }
 function Settings({ email, logout }: { email: string; logout: () => void }) {
   const [message, setMessage] = useState<Message>(null)
   const [sending, setSending] = useState(false)
