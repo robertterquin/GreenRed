@@ -32,6 +32,8 @@ export default function App() {
   const [status, setStatus] = useState<Message>(null)
   const [loadingRecords, setLoadingRecords] = useState(false)
   const [saving, setSaving] = useState(false)
+  const savedDay = records[selected] ?? emptyDay
+  const isDirty = draft.green !== savedDay.green || draft.red !== savedDay.red
 
   useEffect(() => {
     const client = supabase
@@ -86,9 +88,37 @@ export default function App() {
     return () => { active = false }
   }, [selected, session])
 
+  useEffect(() => {
+    if (!isDirty) return
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warnBeforeLeaving)
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving)
+  }, [isDirty])
+
   const selectDate = (date: string) => {
+    if (date === selected) return
+    if (isDirty && !window.confirm('You have unsaved changes. Discard them and open another day?')) return
     setSelected(date)
     setDraft(records[date] ?? emptyDay)
+    setStatus(null)
+  }
+
+  const requestView = (nextView: View) => {
+    if (nextView === view) return
+    if (view === 'today' && isDirty) {
+      const shouldDiscard = window.confirm('You have unsaved changes. Discard them and leave this day?')
+      if (!shouldDiscard) return
+      setDraft(savedDay)
+      setStatus(null)
+    }
+    setView(nextView)
+  }
+
+  const updateDraft = (nextDraft: Day) => {
+    setDraft(nextDraft)
     setStatus(null)
   }
 
@@ -151,7 +181,7 @@ export default function App() {
     ['settings', 'Settings', Settings2],
   ]
 
-  return <div className="app"><aside><Brand /><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => setView(id)} key={id}><Icon size={16} />{name}</button>)}</nav><small><b>REC / GR / {selected.slice(0, 4)}</b>Private record<br />Two-ink daily log</small></aside><main><div className="meta">PRIVATE RECORD <i>/ GREEN PLATE</i> <em>/ RED PLATE</em></div>{view === 'today' && <Today selected={selected} draft={draft} setDraft={setDraft} save={save} saving={saving} loading={loadingRecords} status={status} records={records} stats={stats} />}{view === 'calendar' && <Calendar selected={selected} setSelected={selectDate} records={records} open={() => setView('today')} stats={stats} />}{view === 'reflections' && <Reflections records={records} stats={stats} />}{view === 'settings' && <Settings email={session.user.email ?? ''} logout={() => clientSignOut()} />}</main></div>
+  return <div className="app"><aside><Brand /><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}><Icon size={16} />{name}</button>)}</nav><small><b>REC / GR / {selected.slice(0, 4)}</b>Private record<br />Two-ink daily log</small></aside><main><div className="meta">PRIVATE RECORD <i>/ GREEN PLATE</i> <em>/ RED PLATE</em></div>{view === 'today' && <Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} stats={stats} />}{view === 'calendar' && <Calendar selected={selected} setSelected={selectDate} records={records} open={() => requestView('today')} stats={stats} />}{view === 'reflections' && <Reflections records={records} stats={stats} />}{view === 'settings' && <Settings email={session.user.email ?? ''} logout={() => clientSignOut()} />}</main></div>
 
   async function clientSignOut() {
     const { error } = await supabase!.auth.signOut()
@@ -194,7 +224,7 @@ function Auth({ initialMessage }: { initialMessage: Message }) {
 
 function Brand() { return <div className="brand"><span />greenred</div> }
 
-function Today({ selected, draft, setDraft, save, saving, loading, status, records, stats }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; saving: boolean; loading: boolean; status: Message; records: Records; stats: { green: number; red: number; both: number } }) { const message = status?.text ?? (loading ? 'Loading your private record…' : 'Private draft'); return <><header><div><h1>{label(selected)}</h1><p>One small record for each ink is enough.</p></div><small className={`status-message ${status?.tone ?? ''}`} aria-live="polite">{message}</small></header><div className="split"><section><article className="record green"><label><b>GREEN / MOVED FORWARD</b><textarea value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something moved, worked, or felt good." maxLength={1200} disabled={loading || saving} /></label></article><article className="record red"><label><b>RED / NEEDED CARE</b><textarea value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something felt hard or needs care." maxLength={1200} disabled={loading || saving} /></label></article><button className="primary" onClick={() => void save()} disabled={saving || loading}><Save size={16} />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save today’s record'}</button></section><Summary selected={selected} records={records} stats={stats} /></div></> }
+function Today({ selected, draft, setDraft, save, saving, loading, status, isDirty, records, stats }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; stats: { green: number; red: number; both: number } }) { const message = status?.text ?? (loading ? 'Loading your private record…' : isDirty ? 'Unsaved changes' : records[selected] ? 'Saved private record' : 'This day is open'); return <><header><div><h1>{label(selected)}</h1><p>One small record for each ink is enough.</p></div><small className={`status-message ${status?.tone ?? ''}`} aria-live="polite">{message}</small></header><div className="split"><section><article className="record green"><label><b>GREEN / MOVED FORWARD</b><textarea value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something moved, worked, or felt good." maxLength={1200} disabled={loading || saving} /></label></article><article className="record red"><label><b>RED / NEEDED CARE</b><textarea value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something felt hard or needs care." maxLength={1200} disabled={loading || saving} /></label></article><button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} />{saving ? 'Saving…' : loading ? 'Loading…' : 'Save today’s record'}</button></section><Summary selected={selected} records={records} stats={stats} /></div></> }
 
 function Summary({ selected, records, stats }: { selected: string; records: Records; stats: { green: number; red: number; both: number } }) { const [year, month] = selected.split('-').map(Number); const days = new Date(year, month, 0).getDate(); return <section className="summary"><h2>{new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(year, month - 1))} / proof sheet</h2><div className="minical">{Array.from({ length: days }, (_, index) => <span className={mark(records[`${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`])} key={index}>{index + 1}</span>)}</div><p><b>Registration note</b>{stats.both} overprints this month. A day can hold both inks.</p></section> }
 function Calendar({ selected, setSelected, records, open, stats }: { selected: string; setSelected: (date: string) => void; records: Records; open: () => void; stats: { green: number; red: number; both: number } }) { const [year, month] = selected.split('-').map(Number); const days = new Date(year, month, 0).getDate(); const offset = (new Date(year, month - 1, 1).getDay() + 6) % 7; const day = records[selected] ?? emptyDay; const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1)); return <><header><div><h1>{monthName}</h1><p>{stats.green} green · {stats.red} red · {stats.both} overprints</p></div></header><div className="split"><section><div className="week">Mon Tue Wed Thu Fri Sat Sun</div><div className="calendar">{Array.from({ length: offset }, (_, index) => <i key={`blank-${index}`} />)}{Array.from({ length: days }, (_, index) => { const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`; return <button type="button" className={`${mark(records[date])} ${selected === date ? 'selected' : ''}`} key={date} onClick={() => setSelected(date)}>{index + 1}</button> })}</div></section><section className="sheet"><h2>{mark(day) === 'both' ? 'Both registered.' : mark(day) === 'open' ? 'This day is open.' : 'One ink registered.'}</h2>{day.green && <p><b>GREEN</b>{day.green}</p>}{day.red && <p><b>RED</b>{day.red}</p>}<button type="button" onClick={open}>Open day record</button></section></div></> }
