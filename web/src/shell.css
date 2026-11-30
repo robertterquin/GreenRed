@@ -159,13 +159,6 @@
   font-size: 14px;
 }
 
-.index-note p b,
-.pair-note b {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
 .reflection-pair {
   align-self: start;
   background: #17231b;
@@ -198,9 +191,7 @@
 }
 
 .pair-note b {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+  display: block;
   margin-bottom: 7px;
   font-size: 10px;
   letter-spacing: .05em;
