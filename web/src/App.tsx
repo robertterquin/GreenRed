@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, ArrowLeft, BookOpen, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Moon, Save, Send, SlidersHorizontal, Sun, Trash2, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Send, Settings as SettingsIcon, Sun, Trash2, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import './index.css'
@@ -263,10 +263,10 @@ export default function App() {
   if (!session) return <MotionConfig reducedMotion="user"><Auth initialMessage={sessionError} /></MotionConfig>
   if (recoveringPassword) return <MotionConfig reducedMotion="user"><UpdatePassword complete={() => setRecoveringPassword(false)} /></MotionConfig>
 
-  const nav: [View, string, typeof CalendarCheck2][] = [
-    ['today', 'Today', CalendarCheck2],
-    ['reflections', 'Reflections', BookOpen],
-    ['settings', 'Settings', SlidersHorizontal],
+  const nav: [View, string, typeof NotebookPen][] = [
+    ['today', 'Today', NotebookPen],
+    ['reflections', 'Reflections', BookOpenText],
+    ['settings', 'Settings', SettingsIcon],
   ]
 
   return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} open={(date) => { selectDate(date); requestView('today') }} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}</AnimatePresence></MotionConfig>

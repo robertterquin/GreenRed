@@ -63,7 +63,7 @@ header p { font-size: 12px; margin: 7px 0 0; }
 .summary { border-left: 1px solid #aab8ab; padding-left: 22px; }
 .summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
 .summary h2 { font-size: 13px; margin: 0; text-align: center; }
-.mini-month-control { border: 0; background: transparent; color: #17231b; display: grid; place-items: center; padding: 2px; transition: color 150ms ease; }
+.mini-month-control { width: 44px; height: 44px; border: 0; background: transparent; color: #17231b; display: grid; place-items: center; padding: 2px; transition: color 150ms ease; }
 .mini-month-control:hover { color: #17683e; }
 .minical { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .minical button { position: relative; aspect-ratio: 1; border: 1px solid #aab8ab; background: transparent; color: #17231b; display: grid; place-items: center; font-size: 9px; padding: 0; transition: background-color 160ms ease, border-color 160ms ease; }
