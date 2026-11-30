@@ -130,15 +130,27 @@ header p { font-size: 12px; margin: 7px 0 0; }
 .confirmation-dialog small { display: block; margin-top: 14px; color: #68766a; font-size: 11px; }
 
 @media (max-width: 760px) {
-  .app { grid-template-columns: 1fr; }
-  .app > aside { display: none; }
-  .app > main { padding: 28px 19px; }
+  .app { grid-template-columns: 1fr; min-height: 100dvh; }
+  .app > aside { position: fixed; z-index: 10; inset: auto 0 0; display: block; padding: 7px 12px calc(7px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid #aab8ab; }
+  .app > aside .brand { display: none; }
+  .app > aside nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; }
+  .app > aside nav button { min-height: 56px; padding: 7px 4px; align-items: center; justify-content: center; flex-direction: column; gap: 4px; font-size: 11px; text-align: center; }
+  .app > aside nav button > svg { width: 18px; height: 18px; }
+  .app > main { padding: 28px 19px calc(90px + env(safe-area-inset-bottom)); }
+  header { align-items: flex-start; flex-direction: column; }
   .split { grid-template-columns: 1fr; gap: 24px; }
   .summary { border-left: 0; border-top: 1px solid #aab8ab; padding: 19px 0 0; }
   h1 { font-size: 29px; }
-  .auth { grid-template-columns: 1fr; }
-  .auth section:first-child { display: none; }
-  .auth form, .setup { padding: 40px 24px; width: 100%; }
+  .record textarea { min-height: 112px; }
+  .primary { min-height: 48px; }
+  .settings, .settings-password-form { max-width: none; }
+  .settings-password-form .primary { width: 100%; }
+  .danger { min-height: 44px; }
+  .auth { min-height: 100dvh; grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .auth section:first-child { display: block; padding: 22px 24px 0; }
+  .auth section:first-child h1, .auth section:first-child p { display: none; }
+  .auth .brand { font-size: 19px; }
+  .auth form, .setup { align-self: start; padding: 35px 24px 48px; width: 100%; }
   .confirmation-backdrop { align-items: end; padding: 12px; }
   .confirmation-dialog { width: 100%; padding: 24px; }
 }

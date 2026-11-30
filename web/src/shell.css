@@ -192,8 +192,17 @@
   }
 
   .month-controls {
+    width: 100%;
+    justify-content: space-between;
     flex-wrap: wrap;
   }
+
+  .month-controls strong {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .quiet-button { min-height: 44px; }
 
   .reflection-index.has-pair {
     grid-template-columns: 1fr;
