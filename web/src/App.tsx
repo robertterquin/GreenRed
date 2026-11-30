@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, Sun, Trash2, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, Sun, Trash2, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import './index.css'
@@ -472,21 +472,21 @@ function Reflections({ selected, records, open }: { selected: string; records: R
   const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`))
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ReflectionFilter>('all')
-  const [expandedDate, setExpandedDate] = useState<string | null>(null)
   const year = cursor.getFullYear()
   const month = cursor.getMonth() + 1
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
   const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor)
   const entries = Object.entries(records).filter(([date, entry]) => date.startsWith(monthPrefix) && (entry.green || entry.red)).sort(([first], [second]) => first.localeCompare(second))
-  const matchingEntries = entries.filter(([, entry]) => {
+  const searchTerm = query.trim().toLocaleLowerCase()
+  const matchingEntries = entries.filter(([date, entry]) => {
     const hasFilterMatch = filter === 'all'
       || filter === 'green' && Boolean(entry.green)
       || filter === 'red' && Boolean(entry.red)
       || filter === 'both' && Boolean(entry.green && entry.red)
-    const searchableText = `${entry.green} ${entry.red}`.toLowerCase()
-    return hasFilterMatch && searchableText.includes(query.trim().toLowerCase())
+    const searchableText = `${label(date)} ${entry.green ? `green ${entry.green}` : ''} ${entry.red ? `red ${entry.red}` : ''}`.toLocaleLowerCase()
+    return hasFilterMatch && searchableText.includes(searchTerm)
   })
-  const moveMonth = (offsetBy: number) => { setCursor(new Date(year, month - 1 + offsetBy, 1)); setExpandedDate(null) }
+  const moveMonth = (offsetBy: number) => setCursor(new Date(year, month - 1 + offsetBy, 1))
 
   return <>
     <header className="calendar-header">
@@ -496,13 +496,11 @@ function Reflections({ selected, records, open }: { selected: string; records: R
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
         <section className="reflection-feed" aria-label="Notes">
-          <div className="reflection-tools"><label className="reflection-search"><Search size={16} aria-hidden /><span className="sr-only">Find a word in this month</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a word in this month" /></label><div className="reflection-filters" aria-label="Filter notes">{(['all', 'green', 'red', 'both'] as const).map((option) => <button className={filter === option ? 'active' : ''} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} key={option}>{option === 'all' ? 'All' : option[0].toUpperCase() + option.slice(1)}</button>)}</div></div>
+          <div className="reflection-tools"><label className="reflection-search"><Search size={16} aria-hidden /><span className="sr-only">Find a word in this month</span><input type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} placeholder="Find a word in this month" /></label><div className="reflection-filters" aria-label="Filter notes">{(['all', 'green', 'red', 'both'] as const).map((option) => <button className={filter === option ? 'active' : ''} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} key={option}>{option === 'all' ? 'All' : option[0].toUpperCase() + option.slice(1)}</button>)}</div></div>
           {matchingEntries.length ? <div className="reflection-list">{matchingEntries.map(([date, entry], index) => {
-            const isExpanded = expandedDate === date
             const formattedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${date}T12:00:00`))
-            return <motion.article className={`reflection-day${isExpanded ? ' expanded' : ''}`} key={date} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><button className="reflection-day-trigger" type="button" onClick={() => setExpandedDate(isExpanded ? null : date)} aria-expanded={isExpanded} aria-controls={`reflection-detail-${date}`}><time>{formattedDate}</time><div className="reflection-day-notes">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><span>{entry.green}</span></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><span>{entry.red}</span></p>}</div><ChevronDown className="reflection-chevron" size={17} aria-hidden /></button><AnimatePresence initial={false}>{isExpanded && <motion.div className="reflection-expanded" id={`reflection-detail-${date}`} {...dayPresence} transition={motionTransition}>{entry.green && <p className="reflection-note tone-green"><b>WHAT WENT WELL</b><span>{entry.green}</span></p>}{entry.red && <p className="reflection-note tone-red"><b>WHAT FELT HARD</b><span>{entry.red}</span></p>}<button className="reflection-edit" type="button" onClick={() => open(date)}><NotebookPen size={15} aria-hidden />Open this day to edit</button></motion.div>}</AnimatePresence></motion.article>
+            return <motion.article className="reflection-day" key={date} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{formattedDate}</time><div className="reflection-day-content">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><span>{entry.green}</span></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><span>{entry.red}</span></p>}<button className="reflection-edit" type="button" onClick={() => open(date)}><NotebookPen size={15} aria-hidden />Open this day to edit</button></div></motion.article>
           })}</div> : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>{entries.length ? <>No notes match that yet.<br /><span>Try another word or return to all notes.</span></> : 'No notes this month.'}</motion.p>}
-          {entries.length > 0 && <p className="reflection-footnote">Tap a day to read the full note. Nothing here is scored or interpreted for you.</p>}
         </section>
       </motion.div>
     </AnimatePresence>
