@@ -88,11 +88,11 @@
   font-size: 13px;
 }
 
-.index-note.tone-green b {
+.reflection-note.tone-green b {
   color: #17683e;
 }
 
-.index-note.tone-red b {
+.reflection-note.tone-red b {
   color: #b9453f;
 }
 
@@ -102,7 +102,7 @@
   margin-top: var(--space-5);
 }
 
-.index-note {
+.reflection-day {
   display: grid;
   grid-template-columns: 88px 1fr;
   gap: 14px;
@@ -116,30 +116,36 @@
   transition: background-color 160ms ease, color 160ms ease;
 }
 
-.index-note:hover {
+.reflection-day:hover {
   background: #eaf0e8;
   border-radius: var(--radius-control);
 }
 
-.index-note time {
+.reflection-day time {
   font-size: 10px;
   font-weight: 800;
   line-height: 1.35;
   text-transform: uppercase;
 }
 
-.index-note p {
+.reflection-day-notes {
+  display: grid;
+  gap: 10px;
+}
+
+.reflection-note {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  margin: 0;
   font-size: 14px;
 }
 
-.index-note b {
+.reflection-note b {
   font-style: normal;
 }
 
-.index-note b::before {
+.reflection-note b::before {
   display: inline-block;
   width: 6px;
   height: 6px;
@@ -226,8 +232,8 @@ html[data-theme='dark'] .confirmation-backdrop { background: rgba(4, 9, 5, .7); 
 html[data-theme='dark'] .confirmation-dialog > p, html[data-theme='dark'] .confirmation-dialog small { color: #b8cfba; }
 html[data-theme='dark'] .confirmation-detail { border-color: #49614c; color: #eef7ef !important; }
 html[data-theme='dark'] .confirmation-error { color: #f0a49e !important; }
-html[data-theme='dark'] .index-note { border-color: #49614c; color: #eef7ef; }
-html[data-theme='dark'] .index-note:hover { background: #223526; }
+html[data-theme='dark'] .reflection-day { border-color: #49614c; color: #eef7ef; }
+html[data-theme='dark'] .reflection-day:hover { background: #223526; }
 
 /* True dark mode: neutral charcoal surfaces; green and red remain semantic accents only. */
 html[data-theme='dark'] { color: #f1f3f5; background: #0b0c0e; }
@@ -275,9 +281,9 @@ html[data-theme='dark'] .setup, html[data-theme='dark'] .confirmation-dialog { b
 html[data-theme='dark'] .confirmation-backdrop { background: rgba(0, 0, 0, .72); }
 html[data-theme='dark'] .confirmation-dialog > p, html[data-theme='dark'] .confirmation-dialog small { color: #bac0c8; }
 html[data-theme='dark'] .confirmation-detail { border-color: #3d4248; color: #f1f3f5 !important; }
-html[data-theme='dark'] .index-note { border-color: #3d4248; color: #f1f3f5; }
-html[data-theme='dark'] .index-note:hover { background: #24282d; }
-html[data-theme='dark'] .index-note.tone-green b { color: #69d891; }
-html[data-theme='dark'] .index-note.tone-red b { color: #f0a29d; }
+html[data-theme='dark'] .reflection-day { border-color: #3d4248; color: #f1f3f5; }
+html[data-theme='dark'] .reflection-day:hover { background: #24282d; }
+html[data-theme='dark'] .reflection-note.tone-green b { color: #69d891; }
+html[data-theme='dark'] .reflection-note.tone-red b { color: #f0a29d; }
 html[data-theme='dark'] .record.green:focus-within { outline-color: #57b87a; }
 html[data-theme='dark'] .record.red:focus-within { outline-color: #ee958e; }

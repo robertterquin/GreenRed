@@ -451,8 +451,7 @@ function Reflections({ selected, records, open }: { selected: string; records: R
   const month = cursor.getMonth() + 1
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
   const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor)
-  const entries = Object.entries(records).filter(([date]) => date.startsWith(monthPrefix)).sort(([first], [second]) => first.localeCompare(second))
-  const notes = entries.flatMap(([date, entry]) => [entry.green && { date, tone: 'green' as const, text: entry.green }, entry.red && { date, tone: 'red' as const, text: entry.red }].filter(Boolean) as { date: string; tone: 'green' | 'red'; text: string }[])
+  const entries = Object.entries(records).filter(([date, entry]) => date.startsWith(monthPrefix) && (entry.green || entry.red)).sort(([first], [second]) => first.localeCompare(second))
   const moveMonth = (offsetBy: number) => setCursor(new Date(year, month - 1 + offsetBy, 1))
   const jumpToToday = () => { const today = isoToday(); setCursor(new Date(`${today.slice(0, 7)}-01T12:00:00`)) }
 
@@ -464,7 +463,7 @@ function Reflections({ selected, records, open }: { selected: string; records: R
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
         <section aria-label="Notes">
-          {notes.length ? notes.map((note, index) => <motion.button className={`index-note tone-${note.tone}`} type="button" onClick={() => open(note.date)} key={`${note.date}-${note.tone}`} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${note.date}T12:00:00`))}</time><p><b>{note.tone.toUpperCase()}</b><span>{note.text}</span></p></motion.button>) : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>No notes this month.</motion.p>}
+          {entries.length ? entries.map(([date, entry], index) => <motion.button className="reflection-day" type="button" onClick={() => open(date)} aria-label={`Open ${label(date)}`} key={date} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${date}T12:00:00`))}</time><div className="reflection-day-notes">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><span>{entry.green}</span></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><span>{entry.red}</span></p>}</div></motion.button>) : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>No notes this month.</motion.p>}
         </section>
       </motion.div>
     </AnimatePresence>
