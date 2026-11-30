@@ -453,12 +453,11 @@ function Reflections({ selected, records, open }: { selected: string; records: R
   const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor)
   const entries = Object.entries(records).filter(([date, entry]) => date.startsWith(monthPrefix) && (entry.green || entry.red)).sort(([first], [second]) => first.localeCompare(second))
   const moveMonth = (offsetBy: number) => setCursor(new Date(year, month - 1 + offsetBy, 1))
-  const jumpToToday = () => { const today = isoToday(); setCursor(new Date(`${today.slice(0, 7)}-01T12:00:00`)) }
 
   return <>
     <header className="calendar-header">
       <div><h1>Read the month back.</h1><p>Your notes, in date order.</p></div>
-      <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{monthName}</strong><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button><button className="quiet-button" type="button" onClick={jumpToToday}><CalendarDays size={15} aria-hidden />Today</button></div>
+      <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{monthName}</strong><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>
     </header>
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
