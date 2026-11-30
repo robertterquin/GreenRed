@@ -22,7 +22,7 @@ GreenRed helps a person log their daily emotional state and meaningful moments w
 
 ## Positioning
 
-Each day can hold both green and red. Green records movement, achievement, or a moment that felt positive; red records difficulty, something that did not go well, or a moment needing care. The product treats both as useful information, rather than casting red as failure or rewarding uninterrupted streaks.
+Each day can hold both green and red. Green records what went well: a meaningful moment, a source of energy, or something that felt good. Red records what felt hard, heavy, or in need of care. The product treats both as useful information, rather than casting red as failure or rewarding uninterrupted streaks.
 
 ## Operating Context
 
