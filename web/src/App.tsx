@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ArrowLeft, BookOpen, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Save, Send, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpen, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Save, Send, SlidersHorizontal, Trash2, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import './index.css'
@@ -11,6 +11,12 @@ type View = 'today' | 'reflections' | 'settings'
 type Day = { green: string; red: string }
 type Records = Record<string, Day>
 type Message = { tone: 'error' | 'success'; text: string } | null
+type PendingAction =
+  | { type: 'open-day'; date: string }
+  | { type: 'leave-today'; view: View }
+  | { type: 'remove-record' }
+  | { type: 'sign-out' }
+  | null
 
 const emptyDay: Day = { green: '', red: '' }
 const motionTransition = { duration: .18, ease: [0.16, 1, 0.3, 1] as const }
@@ -37,6 +43,9 @@ export default function App() {
   const [status, setStatus] = useState<Message>(null)
   const [loadingRecords, setLoadingRecords] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null)
+  const [confirmingAction, setConfirmingAction] = useState(false)
+  const [confirmationError, setConfirmationError] = useState('')
   const savedDay = records[selected] ?? emptyDay
   const isDirty = draft.green !== savedDay.green || draft.red !== savedDay.red
 
@@ -106,7 +115,11 @@ export default function App() {
 
   const selectDate = (date: string) => {
     if (date === selected) return
-    if (isDirty && !window.confirm('You have unsaved changes. Discard them and open another day?')) return
+    if (isDirty) {
+      setConfirmationError('')
+      setPendingAction({ type: 'open-day', date })
+      return
+    }
     setSelected(date)
     setDraft(records[date] ?? emptyDay)
     setStatus(null)
@@ -115,10 +128,9 @@ export default function App() {
   const requestView = (nextView: View) => {
     if (nextView === view) return
     if (view === 'today' && isDirty) {
-      const shouldDiscard = window.confirm('You have unsaved changes. Discard them and leave this day?')
-      if (!shouldDiscard) return
-      setDraft(savedDay)
-      setStatus(null)
+      setConfirmationError('')
+      setPendingAction({ type: 'leave-today', view: nextView })
+      return
     }
     setView(nextView)
   }
@@ -128,15 +140,46 @@ export default function App() {
     setStatus(null)
   }
 
+  const removeRecord = async () => {
+    const client = supabase
+    if (!client || !session) return
+
+    setConfirmingAction(true)
+    setConfirmationError('')
+    const { error } = await client.from('daily_records').delete().eq('user_id', session.user.id).eq('entry_date', selected)
+    setConfirmingAction(false)
+
+    if (error) {
+      setConfirmationError('This record could not be removed. Check your connection and try again.')
+      return
+    }
+
+    setRecords((current) => {
+      const next = { ...current }
+      delete next[selected]
+      return next
+    })
+    setDraft(emptyDay)
+    setStatus({ tone: 'success', text: 'Blank record removed.' })
+    setPendingAction(null)
+  }
+
   const save = async () => {
     const client = supabase
     if (!client || !session) return
 
-    setSaving(true)
-    setStatus(null)
     const green = draft.green.trim()
     const red = draft.red.trim()
     const existing = Boolean(records[selected])
+
+    if (!green && !red && existing) {
+      setConfirmationError('')
+      setPendingAction({ type: 'remove-record' })
+      return
+    }
+
+    setSaving(true)
+    setStatus(null)
 
     try {
       if (green || red) {
@@ -152,15 +195,6 @@ export default function App() {
         setRecords((current) => ({ ...current, [data.entry_date]: { green: data.green_note, red: data.red_note } }))
         setDraft({ green: data.green_note, red: data.red_note })
         setStatus({ tone: 'success', text: 'Saved to your private record.' })
-      } else if (existing) {
-        const { error } = await client.from('daily_records').delete().eq('user_id', session.user.id).eq('entry_date', selected)
-        if (error) throw error
-        setRecords((current) => {
-          const next = { ...current }
-          delete next[selected]
-          return next
-        })
-        setStatus({ tone: 'success', text: 'Blank record removed.' })
       } else {
         setStatus({ tone: 'success', text: 'Nothing to save yet.' })
       }
@@ -169,6 +203,47 @@ export default function App() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const cancelPendingAction = () => {
+    if (confirmingAction) return
+    setConfirmationError('')
+    setPendingAction(null)
+  }
+
+  const confirmPendingAction = async () => {
+    if (!pendingAction) return
+
+    if (pendingAction.type === 'open-day') {
+      setSelected(pendingAction.date)
+      setDraft(records[pendingAction.date] ?? emptyDay)
+      setStatus(null)
+      setPendingAction(null)
+      return
+    }
+
+    if (pendingAction.type === 'leave-today') {
+      setDraft(savedDay)
+      setStatus(null)
+      setView(pendingAction.view)
+      setPendingAction(null)
+      return
+    }
+
+    if (pendingAction.type === 'remove-record') {
+      await removeRecord()
+      return
+    }
+
+    setConfirmingAction(true)
+    setConfirmationError('')
+    const { error } = await supabase!.auth.signOut()
+    setConfirmingAction(false)
+    if (error) {
+      setConfirmationError('We could not sign you out. Please try again.')
+      return
+    }
+    setPendingAction(null)
   }
 
   if (!isSupabaseConfigured) return <MotionConfig reducedMotion="user"><SetupRequired /></MotionConfig>
@@ -182,12 +257,43 @@ export default function App() {
     ['settings', 'Settings', SlidersHorizontal],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} open={(date) => { selectDate(date); requestView('today') }} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} logout={() => clientSignOut()} /></motion.div>}</AnimatePresence></main></div></MotionConfig>
+  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} open={(date) => { selectDate(date); requestView('today') }} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}</AnimatePresence></MotionConfig>
+}
 
-  async function clientSignOut() {
-    const { error } = await supabase!.auth.signOut()
-    if (error) setStatus({ tone: 'error', text: 'We could not sign you out. Please try again.' })
-  }
+function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
+  const dialogRef = useRef<HTMLElement>(null)
+  const isRemoval = action.type === 'remove-record'
+  const isLeaving = action.type === 'open-day' || action.type === 'leave-today'
+  const target = action.type === 'open-day' ? label(action.date) : action.type === 'leave-today' ? action.view === 'reflections' ? 'Reflections' : 'Settings' : ''
+  const title = isLeaving ? 'Leave this unfinished?' : isRemoval ? 'Remove this day’s record?' : 'Sign out now?'
+  const description = action.type === 'open-day'
+    ? 'Your notes for this day have not been saved.'
+    : action.type === 'leave-today'
+      ? 'Your notes for this day have not been saved.'
+      : isRemoval
+        ? 'Both notes are empty. Saving now will permanently remove this record.'
+        : 'Your private notes stay safely stored. You’ll need to sign in again to read or edit them on this device.'
+  const safeLabel = isLeaving ? 'Keep writing' : isRemoval ? 'Keep this record' : 'Stay signed in'
+  const confirmLabel = action.type === 'open-day' ? `Discard and open ${new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric' }).format(new Date(`${action.date}T12:00:00`))}` : action.type === 'leave-today' ? 'Discard changes' : isRemoval ? 'Remove record' : 'Sign out'
+
+  useEffect(() => {
+    const focusFirst = () => dialogRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    const frame = requestAnimationFrame(focusFirst)
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); cancel(); return }
+      if (event.key !== 'Tab') return
+      const buttons = [...(dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])]
+      if (!buttons.length) return
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => { cancelAnimationFrame(frame); document.removeEventListener('keydown', handleKeyDown) }
+  }, [cancel])
+
+  return <motion.div className="confirmation-backdrop" {...presence} transition={motionTransition}><motion.section className="confirmation-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-description" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 2 }} transition={motionTransition}><div className="confirmation-title"><AlertTriangle size={18} aria-hidden /><h2 id="confirmation-title">{title}</h2></div><p id="confirmation-description">{description}</p>{isLeaving && <p className="confirmation-detail"><b>{action.type === 'open-day' ? 'Opening' : 'Going to'}</b>{target}</p>}{error && <p className="confirmation-error" role="alert">{error}</p>}<div className="confirmation-actions"><button className="confirmation-safe" type="button" onClick={cancel} disabled={busy}>{safeLabel}</button><button className={isRemoval ? 'confirmation-danger' : 'confirmation-text'} type="button" onClick={confirm} disabled={busy}>{isRemoval && <Trash2 size={15} aria-hidden />}{busy ? 'Working…' : confirmLabel}</button></div>{isRemoval && <small>This cannot be undone.</small>}</motion.section></motion.div>
 }
 
 function SetupRequired() { return <main className="auth"><section><Brand /><h1>One private record.</h1><p>GreenRed is ready for its secure data connection.</p></section><section className="setup"><h2>Connect Supabase</h2><p>{supabaseConfigurationMessage || 'Add the project URL and publishable key to web/.env.local, then restart the app.'}</p><p>Use <code>.env.example</code> as the safe template. The service-role key never belongs here.</p></section></main> }
@@ -263,7 +369,7 @@ function Reflections({ selected, records, open }: { selected: string; records: R
   const jumpToToday = () => { const today = isoToday(); setCursor(new Date(`${today.slice(0, 7)}-01T12:00:00`)) }
 
   return <><header className="calendar-header"><div><h1>Read the month back.</h1><p>Your notes, in date order.</p></div><div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{monthName}</strong><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button><button className="quiet-button" type="button" onClick={jumpToToday}><CalendarDays size={15} aria-hidden />Today</button></div></header><AnimatePresence mode="wait" initial={false}><motion.div key={monthPrefix} className={`reflection-index ${bothEntry ? 'has-pair' : ''}`} {...presence} transition={motionTransition}><section aria-label="Notes">{notes.length ? notes.map((note, index) => <motion.button className={`index-note ${note.tone}`} type="button" onClick={() => open(note.date)} key={`${note.date}-${note.tone}`} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${note.date}T12:00:00`))}</time><p><b>{note.tone.toUpperCase()} — </b>{note.text}</p></motion.button>) : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>No notes this month.</motion.p>}</section>{bothEntry && <section className="reflection-pair"><h2>One day, both inks.</h2><p>{label(bothEntry[0])}</p><button type="button" className="pair-note green" onClick={() => open(bothEntry[0])}><b>GREEN</b>{bothEntry[1].green}</button><button type="button" className="pair-note red" onClick={() => open(bothEntry[0])}><b>RED</b>{bothEntry[1].red}</button></section>}</motion.div></AnimatePresence></> }
-function Settings({ email, logout }: { email: string; logout: () => void }) {
+function Settings({ email, requestLogout }: { email: string; requestLogout: () => void }) {
   const [message, setMessage] = useState<Message>(null)
   const [sending, setSending] = useState(false)
   const requestPasswordReset = async () => {
@@ -272,4 +378,4 @@ function Settings({ email, logout }: { email: string; logout: () => void }) {
     setSending(false)
     setMessage(error ? { tone: 'error', text: 'We could not send a reset link. Try again shortly.' } : { tone: 'success', text: 'A password-reset link was sent to your email.' })
   }
-  return <><header><div><h1>Account</h1><p>{email}</p></div></header><section className="settings"><p>Your notes are only visible to you.</p><div><b><KeyRound size={15} aria-hidden />Password</b><small>Request a secure link to choose a new password.</small><button className="text-button settings-action" type="button" onClick={() => void requestPasswordReset()} disabled={sending}><Mail size={15} aria-hidden />{sending ? 'Sending link…' : 'Send password-reset link'}</button><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence></div><button className="danger" type="button" onClick={logout}><LogOut size={15} aria-hidden />Sign out of GreenRed</button></section></> }
+  return <><header><div><h1>Account</h1><p>{email}</p></div></header><section className="settings"><p>Your notes are only visible to you.</p><div><b><KeyRound size={15} aria-hidden />Password</b><small>Request a secure link to choose a new password.</small><button className="text-button settings-action" type="button" onClick={() => void requestPasswordReset()} disabled={sending}><Mail size={15} aria-hidden />{sending ? 'Sending link…' : 'Send password-reset link'}</button><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence></div><button className="danger" type="button" onClick={requestLogout}><LogOut size={15} aria-hidden />Sign out of GreenRed</button></section></> }
