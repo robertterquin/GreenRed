@@ -19,3 +19,79 @@
 .status-message.success {
   color: #17683e;
 }
+
+.calendar-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon-control,
+.quiet-button {
+  border: 1px solid #aab8ab;
+  background: transparent;
+  color: #17231b;
+  min-height: 34px;
+  padding: 6px 9px;
+}
+
+.icon-control {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+}
+
+.icon-control:hover,
+.quiet-button:hover {
+  background: #e4ebe1;
+  border-color: #17231b;
+}
+
+.quiet-button {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.calendar-legend span {
+  border: 1px solid #aab8ab;
+  color: #17231b;
+  font-size: 10px;
+  padding: 4px 7px;
+}
+
+.calendar-legend .open {
+  background: transparent;
+}
+
+.calendar button {
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.calendar button:hover {
+  border-color: #17231b;
+}
+
+.day-preview > small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  margin-bottom: 18px;
+}
+
+.preview-empty {
+  color: #506252;
+}
+
+@media (max-width: 760px) {
+  .calendar-header {
+    align-items: flex-start;
+  }
+}
