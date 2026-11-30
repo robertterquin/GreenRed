@@ -42,7 +42,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .brand { display: flex; gap: 8px; align-items: center; font-size: 21px; font-weight: 800; letter-spacing: -.04em; }
 .brand-mark { width: 19px; height: 19px; flex: none; }
 nav { display: grid; gap: 5px; margin-top: 52px; }
-nav button { position: relative; isolation: isolate; overflow: hidden; border: 1px solid transparent; background: transparent; color: #17231b; padding: 10px 9px; text-align: left; display: flex; gap: 9px; align-items: center; transition: border-color 160ms ease, color 160ms ease; }
+nav button { position: relative; isolation: isolate; overflow: hidden; border: 1px solid transparent; background: transparent; color: #17231b; padding: 10px 9px; text-align: left; display: flex; gap: 9px; align-items: center; font-size: 15px; transition: border-color 160ms ease, color 160ms ease; }
 nav button > svg, .nav-label { position: relative; z-index: 1; }
 nav button:hover { border-color: #aab8ab; }
 nav button.active { color: #f7f8f2; font-weight: 800; }
