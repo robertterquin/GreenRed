@@ -48,6 +48,9 @@
 }
 
 .quiet-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   font-weight: 800;
 }
@@ -156,6 +159,13 @@
   font-size: 14px;
 }
 
+.index-note p b,
+.pair-note b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .reflection-pair {
   align-self: start;
   background: #17231b;
@@ -188,7 +198,9 @@
 }
 
 .pair-note b {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   margin-bottom: 7px;
   font-size: 10px;
   letter-spacing: .05em;
