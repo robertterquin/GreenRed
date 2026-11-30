@@ -356,6 +356,7 @@ html[data-theme='dark'] .theme-track > span { background: #f1f3f5; }
 html[data-theme='dark'] .theme-switch[aria-checked='true'] .theme-track { background: #3f9f65; }
 html[data-theme='dark'] .auth, html[data-theme='dark'] .auth section:first-child { background: #15171a; color: #f1f3f5; }
 html[data-theme='dark'] .auth section:first-child { background: #0b0c0e; color: #f1f3f5; }
+html[data-theme='dark'] .auth-entry section.auth-story { background: transparent; color: #f1f3f5; padding: 0; }
 html[data-theme='dark'] .auth input, html[data-theme='dark'] .settings-password-form input { border-color: #3d4248; background: #1d2024; color: #f1f3f5; }
 html[data-theme='dark'] .auth input:focus, html[data-theme='dark'] .settings-password-form input:focus { border-color: #74d598; background: #252a2f; }
 html[data-theme='dark'] .settings-password-form label { color: #f1f3f5; }
