@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, ArrowLeft, BookOpen, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Save, Send, SlidersHorizontal, Trash2, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpen, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, KeyRound, LogIn, LogOut, Mail, Moon, Save, Send, SlidersHorizontal, Sun, Trash2, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import './index.css'
@@ -11,6 +11,7 @@ type View = 'today' | 'reflections' | 'settings'
 type Day = { green: string; red: string }
 type Records = Record<string, Day>
 type Message = { tone: 'error' | 'success'; text: string } | null
+type Theme = 'light' | 'dark'
 type PendingAction =
   | { type: 'open-day'; date: string }
   | { type: 'leave-today'; view: View }
@@ -30,8 +31,14 @@ const isoToday = () => {
 
 const mark = (day?: Day) => day?.green && day?.red ? 'both' : day?.green ? 'green' : day?.red ? 'red' : 'open'
 const label = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T12:00:00`))
+const storedTheme = (): Theme => {
+  const saved = window.localStorage.getItem('greenred-theme')
+  if (saved === 'dark' || saved === 'light') return saved
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
 
 export default function App() {
+  const [theme, setTheme] = useState<Theme>(storedTheme)
   const [session, setSession] = useState<Session | null>(null)
   const [checkingSession, setCheckingSession] = useState(isSupabaseConfigured)
   const [sessionError, setSessionError] = useState<Message>(null)
@@ -48,6 +55,11 @@ export default function App() {
   const [confirmationError, setConfirmationError] = useState('')
   const savedDay = records[selected] ?? emptyDay
   const isDirty = draft.green !== savedDay.green || draft.red !== savedDay.red
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    window.localStorage.setItem('greenred-theme', theme)
+  }, [theme])
 
   useEffect(() => {
     const client = supabase
@@ -257,7 +269,7 @@ export default function App() {
     ['settings', 'Settings', SlidersHorizontal],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} open={(date) => { selectDate(date); requestView('today') }} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}</AnimatePresence></MotionConfig>
+  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav>{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} open={(date) => { selectDate(date); requestView('today') }} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}</AnimatePresence></MotionConfig>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -369,7 +381,7 @@ function Reflections({ selected, records, open }: { selected: string; records: R
   const jumpToToday = () => { const today = isoToday(); setCursor(new Date(`${today.slice(0, 7)}-01T12:00:00`)) }
 
   return <><header className="calendar-header"><div><h1>Read the month back.</h1><p>Your notes, in date order.</p></div><div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><strong>{monthName}</strong><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button><button className="quiet-button" type="button" onClick={jumpToToday}><CalendarDays size={15} aria-hidden />Today</button></div></header><AnimatePresence mode="wait" initial={false}><motion.div key={monthPrefix} className={`reflection-index ${bothEntry ? 'has-pair' : ''}`} {...presence} transition={motionTransition}><section aria-label="Notes">{notes.length ? notes.map((note, index) => <motion.button className={`index-note ${note.tone}`} type="button" onClick={() => open(note.date)} key={`${note.date}-${note.tone}`} {...dayPresence} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${note.date}T12:00:00`))}</time><p><b>{note.tone.toUpperCase()} — </b>{note.text}</p></motion.button>) : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>No notes this month.</motion.p>}</section>{bothEntry && <section className="reflection-pair"><h2>One day, both inks.</h2><p>{label(bothEntry[0])}</p><button type="button" className="pair-note green" onClick={() => open(bothEntry[0])}><b>GREEN</b>{bothEntry[1].green}</button><button type="button" className="pair-note red" onClick={() => open(bothEntry[0])}><b>RED</b>{bothEntry[1].red}</button></section>}</motion.div></AnimatePresence></> }
-function Settings({ email, requestLogout }: { email: string; requestLogout: () => void }) {
+function Settings({ email, theme, setTheme, requestLogout }: { email: string; theme: Theme; setTheme: (theme: Theme) => void; requestLogout: () => void }) {
   const [message, setMessage] = useState<Message>(null)
   const [sending, setSending] = useState(false)
   const requestPasswordReset = async () => {
@@ -378,4 +390,4 @@ function Settings({ email, requestLogout }: { email: string; requestLogout: () =
     setSending(false)
     setMessage(error ? { tone: 'error', text: 'We could not send a reset link. Try again shortly.' } : { tone: 'success', text: 'A password-reset link was sent to your email.' })
   }
-  return <><header><div><h1>Account</h1><p>{email}</p></div></header><section className="settings"><p>Your notes are only visible to you.</p><div><b><KeyRound size={15} aria-hidden />Password</b><small>Request a secure link to choose a new password.</small><button className="text-button settings-action" type="button" onClick={() => void requestPasswordReset()} disabled={sending}><Mail size={15} aria-hidden />{sending ? 'Sending link…' : 'Send password-reset link'}</button><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence></div><button className="danger" type="button" onClick={requestLogout}><LogOut size={15} aria-hidden />Sign out of GreenRed</button></section></> }
+  return <><header><div><h1>Account</h1><p>{email}</p></div></header><section className="settings"><p>Your notes are only visible to you.</p><div className="appearance-setting"><b>{theme === 'dark' ? <Moon size={15} aria-hidden /> : <Sun size={15} aria-hidden />}Appearance</b><small>Choose the view that is easiest on your eyes.</small><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div><div><b><KeyRound size={15} aria-hidden />Password</b><small>Request a secure link to choose a new password.</small><button className="text-button settings-action" type="button" onClick={() => void requestPasswordReset()} disabled={sending}><Mail size={15} aria-hidden />{sending ? 'Sending link…' : 'Send password-reset link'}</button><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence></div><button className="danger" type="button" onClick={requestLogout}><LogOut size={15} aria-hidden />Sign out of GreenRed</button></section></> }
