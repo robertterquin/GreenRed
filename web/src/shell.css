@@ -134,6 +134,11 @@
   outline-offset: 2px;
 }
 
+.settings-action {
+  display: block;
+  margin-top: 10px;
+}
+
 @media (max-width: 760px) {
   .calendar-header {
     align-items: flex-start;

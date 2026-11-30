@@ -25,6 +25,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [checkingSession, setCheckingSession] = useState(isSupabaseConfigured)
   const [sessionError, setSessionError] = useState<Message>(null)
+  const [recoveringPassword, setRecoveringPassword] = useState(false)
   const [view, setView] = useState<View>('today')
   const [selected, setSelected] = useState(isoToday)
   const [records, setRecords] = useState<Records>({})
@@ -50,9 +51,10 @@ export default function App() {
       .catch(() => setSessionError({ tone: 'error', text: 'We could not reach GreenRed. Check your connection and try again.' }))
       .finally(() => setCheckingSession(false))
 
-    const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession)
       setSessionError(null)
+      if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true)
     })
 
     return () => listener.subscription.unsubscribe()
@@ -168,6 +170,7 @@ export default function App() {
   if (!isSupabaseConfigured) return <SetupRequired />
   if (checkingSession) return <OpeningRecord />
   if (!session) return <Auth initialMessage={sessionError} />
+  if (recoveringPassword) return <UpdatePassword complete={() => setRecoveringPassword(false)} />
 
   const stats = Object.values(records).reduce((result, day) => ({
     green: result.green + Number(Boolean(day.green)),
@@ -193,7 +196,7 @@ function SetupRequired() { return <main className="auth"><section><Brand /><h1>O
 function OpeningRecord() { return <main className="auth"><section><Brand /><h1>Opening your record.</h1><p>Checking your private session.</p></section></main> }
 
 function Auth({ initialMessage }: { initialMessage: Message }) {
-  const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in')
+  const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'reset'>('sign-in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState<Message>(initialMessage)
@@ -203,23 +206,45 @@ function Auth({ initialMessage }: { initialMessage: Message }) {
     event.preventDefault()
     const client = supabase
     if (!client) return
-
     setSubmitting(true)
     setMessage(null)
     try {
-      const result = mode === 'sign-in'
-        ? await client.auth.signInWithPassword({ email, password })
-        : await client.auth.signUp({ email, password })
-      if (result.error) throw result.error
-      setMessage({ tone: 'success', text: mode === 'sign-up' && !result.data.session ? 'Check your email to confirm your account, then sign in.' : 'Signed in. Opening your record.' })
+      if (mode === 'reset') {
+        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+        if (error) throw error
+        setMessage({ tone: 'success', text: 'If an account uses this email, a password-reset link is on its way.' })
+      } else {
+        const result = mode === 'sign-in'
+          ? await client.auth.signInWithPassword({ email, password })
+          : await client.auth.signUp({ email, password })
+        if (result.error) throw result.error
+        setMessage({ tone: 'success', text: mode === 'sign-up' && !result.data.session ? 'Check your email to confirm your account, then sign in.' : 'Signed in. Opening your record.' })
+      }
     } catch {
-      setMessage({ tone: 'error', text: mode === 'sign-in' ? 'We could not sign you in. Check your email and password.' : 'We could not create that account. Try a different email or password.' })
-    } finally {
-      setSubmitting(false)
-    }
+      setMessage({ tone: 'error', text: mode === 'reset' ? 'We could not send a reset link. Check the email and try again.' : mode === 'sign-in' ? 'We could not sign you in. Check your email and password.' : 'We could not create that account. Try a different email or password.' })
+    } finally { setSubmitting(false) }
   }
 
-  return <main className="auth"><section><Brand /><h1>Your month is still here.</h1><p>There is no streak to recover. Just return when you want to.</p></section><form onSubmit={submit}><p className="eyebrow">PRIVATE / {mode === 'sign-in' ? 'RETURN' : 'START'}</p><h2>{mode === 'sign-in' ? 'Welcome back' : 'Start a private record'}</h2><label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required /></label><label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={6} required /></label>{message && <p className={`status-message ${message.tone}`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>}<button className="primary" disabled={submitting}>{submitting ? 'Working…' : mode === 'sign-in' ? 'Sign in' : 'Create account'}</button><button className="text-button" type="button" onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setMessage(null) }}>{mode === 'sign-in' ? 'Need an account? Sign up' : 'Already have an account? Sign in'}</button></form></main>
+  const title = mode === 'sign-in' ? 'Welcome back' : mode === 'sign-up' ? 'Start a private record' : 'Reset your password'
+  return <main className="auth"><section><Brand /><h1>Your month is still here.</h1><p>There is no streak to recover. Just return when you want to.</p></section><form onSubmit={submit}><p className="eyebrow">PRIVATE / {mode === 'sign-in' ? 'RETURN' : mode === 'sign-up' ? 'START' : 'RESET'}</p><h2>{title}</h2><label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required /></label>{mode !== 'reset' && <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={6} required /></label>}{message && <p className={`status-message ${message.tone}`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>}<button className="primary" disabled={submitting}>{submitting ? 'Working…' : mode === 'sign-in' ? 'Sign in' : mode === 'sign-up' ? 'Create account' : 'Send reset link'}</button>{mode === 'sign-in' && <button className="text-button" type="button" onClick={() => { setMode('reset'); setMessage(null) }}>Forgot password?</button>}<button className="text-button" type="button" onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setMessage(null) }}>{mode === 'sign-in' ? 'Need an account? Sign up' : 'Back to sign in'}</button></form></main>
+}
+
+function UpdatePassword({ complete }: { complete: () => void }) {
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [message, setMessage] = useState<Message>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (password !== confirmation) { setMessage({ tone: 'error', text: 'The passwords do not match.' }); return }
+    setSubmitting(true); setMessage(null)
+    const { error } = await supabase!.auth.updateUser({ password })
+    setSubmitting(false)
+    if (error) { setMessage({ tone: 'error', text: 'We could not update your password. Request a new link and try again.' }); return }
+    setMessage({ tone: 'success', text: 'Password updated. Your account is secure.' })
+    complete()
+  }
+  return <main className="auth"><section><Brand /><h1>Choose a new password.</h1><p>Use at least six characters and keep it private.</p></section><form onSubmit={submit}><p className="eyebrow">PRIVATE / PASSWORD</p><h2>Update password</h2><label>New password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={6} required /></label><label>Confirm password<input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={6} required /></label>{message && <p className={`status-message ${message.tone}`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>}<button className="primary" disabled={submitting}>{submitting ? 'Updating…' : 'Update password'}</button></form></main>
 }
 
 function Brand() { return <div className="brand"><span />greenred</div> }
@@ -288,4 +313,13 @@ function Reflections({ selected, records, open }: { selected: string; records: R
   }
 
   return <><header className="calendar-header"><div><div className="calendar-title"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><h1>{monthName}</h1><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div><p>{recordCount ? `${recordCount} ${recordCount === 1 ? 'record' : 'records'} this month` : 'No records this month'}</p></div><button className="quiet-button" type="button" onClick={jumpToToday}>Today</button></header><div className="split reflections"><section><h2>The month, day by day.</h2><p>Select a day to open its private record.</p><div className="calendar-legend" aria-label="Reflection legend"><span className="green">Green</span><span className="red">Red</span><span className="both">Both</span><span className="open">Open</span></div><div className="reflection-week">Mon Tue Wed Thu Fri Sat Sun</div><div className="reflection-timeline">{Array.from({ length: offset }, (_, index) => <i key={`blank-${index}`} />)}{Array.from({ length: days }, (_, index) => { const date = `${monthPrefix}-${String(index + 1).padStart(2, '0')}`; const state = mark(records[date]); return <button className={`${state} ${date === selected ? 'selected' : ''}`} type="button" key={date} onClick={() => open(date)} aria-label={`${label(date)}: ${state === 'both' ? 'green and red' : state === 'open' ? 'open' : state} record`}>{index + 1}</button> })}</div></section><section className="reading"><h2>{reading.title}</h2><p>{reading.body}</p></section></div></> }
-function Settings({ email, logout }: { email: string; logout: () => void }) { return <><header><div><h1>Keep the record yours.</h1><p>{email}</p></div></header><section className="settings"><h2>Privacy settings</h2><p>Your notes and month remain visible only to your signed-in account.</p><div><b>Private by default</b><small>Row-level security keeps your day records scoped to you.</small></div><div><b>One record per day</b><small>A day can hold one green note and one red note.</small></div><button className="danger" type="button" onClick={logout}><LogOut size={15} />Sign out of GreenRed</button></section></> }
+function Settings({ email, logout }: { email: string; logout: () => void }) {
+  const [message, setMessage] = useState<Message>(null)
+  const [sending, setSending] = useState(false)
+  const requestPasswordReset = async () => {
+    setSending(true)
+    const { error } = await supabase!.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+    setSending(false)
+    setMessage(error ? { tone: 'error', text: 'We could not send a reset link. Try again shortly.' } : { tone: 'success', text: 'A password-reset link was sent to your email.' })
+  }
+  return <><header><div><h1>Keep the record yours.</h1><p>{email}</p></div></header><section className="settings"><h2>Account and privacy</h2><p>Your notes and month remain visible only to your signed-in account.</p><div><b>Private by default</b><small>Row-level security keeps your day records scoped to you.</small></div><div><b>One record per day</b><small>A day can hold one green note and one red note.</small></div><div><b>Password</b><small>Request a secure link to choose a new password.</small><button className="text-button settings-action" type="button" onClick={() => void requestPasswordReset()} disabled={sending}>{sending ? 'Sending link…' : 'Send password-reset link'}</button>{message && <p className={`status-message ${message.tone}`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>}</div><button className="danger" type="button" onClick={logout}><LogOut size={15} />Sign out of GreenRed</button></section></> }
