@@ -63,11 +63,12 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .record { min-height: 262px; border: 1px solid #17231b; border-radius: var(--radius-surface); background: #fbfcf9; padding: 20px; margin: 0; transition: border-color 180ms ease, background-color 180ms ease; }
 .record.green { border-color: #17683e; }
 .record.red { border-color: #b9453f; }
-.record.green:focus-within { background: #eef8f0; }
-.record.red:focus-within { background: #fcf0ee; }
+.record.green:focus-within { outline: 2px solid #17683e; outline-offset: 2px; background: #eef8f0; }
+.record.red:focus-within { outline: 2px solid #b9453f; outline-offset: 2px; background: #fcf0ee; }
 .record label { display: grid; }
 .record b { font-size: 11px; }
 .record textarea { width: 100%; border: 0; background: transparent; min-height: 182px; margin-top: 12px; resize: vertical; color: #17231b; font-size: 14px; line-height: 1.5; }
+.record textarea:focus-visible { outline: 0; }
 .today-save { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-top: 1px solid #aab8ab; padding-top: var(--space-3); }
 .today-save small { color: #506252; font-size: 11px; }
 .primary { min-height: 44px; border: 1px solid #17231b; border-radius: var(--radius-control); padding: 10px 16px; background: #17231b; color: #f7f8f2; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background-color 160ms ease, border-color 160ms ease; }

@@ -337,3 +337,5 @@ html[data-theme='dark'] .index-note { border-color: #3d4248; color: #f1f3f5; }
 html[data-theme='dark'] .index-note:hover { background: #24282d; }
 html[data-theme='dark'] .index-note.tone-green b, html[data-theme='dark'] .pair-note.tone-green b { color: #69d891; }
 html[data-theme='dark'] .index-note.tone-red b, html[data-theme='dark'] .pair-note.tone-red b { color: #f0a29d; }
+html[data-theme='dark'] .record.green:focus-within { outline-color: #57b87a; }
+html[data-theme='dark'] .record.red:focus-within { outline-color: #ee958e; }
