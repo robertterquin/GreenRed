@@ -804,9 +804,26 @@ function Summary({ selected, records, selectDate }: { selected: string; records:
     <div className="calendar-key" aria-label="Calendar key"><span><i className="calendar-key-swatch green" aria-hidden="true" />Green</span><span><i className="calendar-key-swatch red" aria-hidden="true" />Red</span><span><i className="calendar-key-swatch both" aria-hidden="true" />Both</span></div>
   </section>
 }
+function ReflectionExcerpt({ text, query, enabled }: { text: string; query: string; enabled: boolean }) {
+  const [expanded, setExpanded] = useState(false)
+  const shortened = enabled && text.length > 180
+  const matchIndex = query ? text.toLocaleLowerCase().indexOf(query) : 0
+  const start = Math.max(0, matchIndex - 60)
+  const end = Math.min(text.length, start + Math.max(180, query.length + 60))
+  const excerpt = `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
+
+  return <span className="reflection-excerpt">
+    {shortened && !expanded ? excerpt : text}
+    {shortened && <button type="button" className="text-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'Show less' : 'Read full note'}
+    </button>}
+  </span>
+}
+
 function Reflections({ selected, records }: { selected: string; records: Records }) {
   const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`))
   const [query, setQuery] = useState('')
+  const [searchAll, setSearchAll] = useState(false)
   const [filter, setFilter] = useState<ReflectionFilter>('all')
   const year = cursor.getFullYear()
   const month = cursor.getMonth() + 1
@@ -826,7 +843,10 @@ function Reflections({ selected, records }: { selected: string; records: Records
           ? 'Your notes do not need to add up to anything.'
           : 'There is still room to begin, whenever you want to.'
   const searchTerm = query.trim().toLocaleLowerCase()
-  const matchingEntries = entries.filter(([date, entry]) => {
+  const searchEntries = searchAll
+    ? Object.entries(records).filter(([, entry]) => entry.green || entry.red).sort(([first], [second]) => second.localeCompare(first))
+    : entries
+  const matchingEntries = searchEntries.filter(([date, entry]) => {
     const hasFilterMatch = filter === 'all'
       || filter === 'green' && Boolean(entry.green)
       || filter === 'red' && Boolean(entry.red)
@@ -838,22 +858,26 @@ function Reflections({ selected, records }: { selected: string; records: Records
 
   return <>
     <header className="calendar-header">
-      <div><h1>Read the month back.</h1><p>Your notes, in date order.</p></div>
-      <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><AnimatePresence mode="wait" initial={false}><motion.strong key={monthName} {...presence} transition={motionTransition}>{monthName}</motion.strong></AnimatePresence><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>
+      <div><h1>{searchAll ? 'Search your notes.' : 'Read the month back.'}</h1><p>{searchAll ? 'All months, newest first.' : 'Your notes, in date order.'}</p></div>
+      {!searchAll && <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><AnimatePresence mode="wait" initial={false}><motion.strong key={monthName} {...presence} transition={motionTransition}>{monthName}</motion.strong></AnimatePresence><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>}
     </header>
-    <section className="monthly-recap" aria-label={`${monthName} recap`}><div><h2>{entries.length ? `You left yourself notes on ${entries.length} ${entries.length === 1 ? 'day' : 'days'} this month.` : 'Nothing was written this month.'}</h2>{bothNoteDays > 0 && <p>{bothNoteDays === 1 ? 'One day held both green and red notes.' : `${bothNoteDays} days held both green and red notes.`}</p>}</div><p className="recap-prompt">{recapPrompt}</p></section>
+    {!searchAll && <section className="monthly-recap" aria-label={`${monthName} recap`}><div><h2>{entries.length ? `You left yourself notes on ${entries.length} ${entries.length === 1 ? 'day' : 'days'} this month.` : 'Nothing was written this month.'}</h2>{bothNoteDays > 0 && <p>{bothNoteDays === 1 ? 'One day held both green and red notes.' : `${bothNoteDays} days held both green and red notes.`}</p>}</div><p className="recap-prompt">{recapPrompt}</p></section>}
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
         <section className="reflection-feed" aria-label="Notes">
-          <div className="reflection-tools"><label className="reflection-search"><Search size={16} aria-hidden /><span className="sr-only">Find a word in this month</span><input type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} placeholder="Find a word in this month" /></label><div className="reflection-filters" aria-label="Filter notes">{(['all', 'green', 'red', 'both'] as const).map((option) => <button className={filter === option ? 'active' : ''} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} key={option}>{option === 'all' ? 'All' : option[0].toUpperCase() + option.slice(1)}</button>)}</div></div>
-          {(searchTerm || filter !== 'all') && <div className="reflection-results">
-            <span role="status">{matchingEntries.length} matching {matchingEntries.length === 1 ? 'day' : 'days'}</span>
+          <label className="search-scope">
+            <input type="checkbox" checked={searchAll} onChange={(event) => setSearchAll(event.target.checked)} />
+            Search all notes
+          </label>
+          <div className="reflection-tools"><label className="reflection-search"><Search size={16} aria-hidden /><span className="sr-only">{searchAll ? 'Search all notes' : 'Find a word in this month'}</span><input type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} placeholder={searchAll ? 'Find a word across all months' : 'Find a word in this month'} /></label><div className="reflection-filters" aria-label="Filter notes">{(['all', 'green', 'red', 'both'] as const).map((option) => <button className={filter === option ? 'active' : ''} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} key={option}>{option === 'all' ? 'All' : option[0].toUpperCase() + option.slice(1)}</button>)}</div></div>
+          {(searchAll || searchTerm || filter !== 'all') && <div className="reflection-results">
+            <span role="status">{matchingEntries.length} matching {matchingEntries.length === 1 ? 'day' : 'days'}{searchAll ? ' across all months' : ''}</span>
             <button className="quiet-button" onClick={() => { setQuery(''); setFilter('all') }}>Clear search and filters</button>
           </div>}
           {matchingEntries.length ? <div className="reflection-list"><AnimatePresence initial={false} mode="popLayout">{matchingEntries.map(([date, entry], index) => {
-            const formattedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${date}T12:00:00`))
-            return <motion.article layout className="reflection-day" key={date} {...dayPresence} exit={{ opacity: 0, y: -2 }} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{formattedDate}</time><div className="reflection-day-content">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><span>{entry.green}</span></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><span>{entry.red}</span></p>}</div></motion.article>
-          })}</AnimatePresence></div> : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>{entries.length ? <>No notes match that yet.<br /><span>Try another word or return to all notes.</span></> : 'No notes this month.'}</motion.p>}
+            const formattedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short', year: searchAll ? 'numeric' : undefined }).format(new Date(`${date}T12:00:00`))
+            return <motion.article layout className="reflection-day" key={date} {...dayPresence} exit={{ opacity: 0, y: -2 }} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time dateTime={date}>{formattedDate}</time><div className="reflection-day-content">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><ReflectionExcerpt key={`green-${searchAll}-${searchTerm}`} text={entry.green} query={searchTerm} enabled={searchAll} /></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><ReflectionExcerpt key={`red-${searchAll}-${searchTerm}`} text={entry.red} query={searchTerm} enabled={searchAll} /></p>}</div></motion.article>
+          })}</AnimatePresence></div> : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>{searchEntries.length ? <>No notes match that yet.<br /><span>Try another word or return to all notes.</span></> : searchAll ? 'No saved notes yet.' : 'No notes this month.'}</motion.p>}
         </section>
       </motion.div>
     </AnimatePresence>
