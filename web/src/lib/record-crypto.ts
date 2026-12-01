@@ -1,3 +1,6 @@
+import { generateMnemonic, mnemonicToSeedWebcrypto, validateMnemonic } from '@scure/bip39'
+import { wordlist } from '@scure/bip39/wordlists/english.js'
+
 export type EncryptedRecordPayload = {
   entry_date: string
   green_note: string
@@ -9,6 +12,8 @@ type Ciphertext = { ciphertext: string; iv: string }
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 const verifier = 'greenred:private-record:v1'
+const deviceDatabaseName = 'greenred-private-records'
+const deviceStoreName = 'remembered-keys'
 
 const toBase64Url = (value: ArrayBuffer | Uint8Array) => {
   const bytes = value instanceof Uint8Array ? value : new Uint8Array(value)
@@ -24,18 +29,65 @@ const fromBase64Url = (value: string) => {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0))
 }
 
-export const createPrivacyKey = () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  return toBase64Url(bytes)
+const importAesKey = (raw: BufferSource) => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+
+const openDeviceDatabase = () => new Promise<IDBDatabase>((resolve, reject) => {
+  const request = indexedDB.open(deviceDatabaseName, 1)
+  request.onupgradeneeded = () => { request.result.createObjectStore(deviceStoreName) }
+  request.onsuccess = () => resolve(request.result)
+  request.onerror = () => reject(request.error ?? new Error('Device storage could not be opened.'))
+})
+
+export const loadRememberedKey = async (userId: string): Promise<CryptoKey | null> => {
+  const database = await openDeviceDatabase()
+  return new Promise((resolve, reject) => {
+    const request = database.transaction(deviceStoreName, 'readonly').objectStore(deviceStoreName).get(userId)
+    request.onsuccess = () => { database.close(); resolve((request.result as CryptoKey | undefined) ?? null) }
+    request.onerror = () => { database.close(); reject(request.error ?? new Error('Device key could not be read.')) }
+  })
 }
 
-export const formatPrivacyKey = (key: string) => key.match(/.{1,5}/g)?.join(' · ') ?? key
+export const rememberKeyOnDevice = async (userId: string, key: CryptoKey) => {
+  const database = await openDeviceDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(deviceStoreName, 'readwrite')
+    transaction.objectStore(deviceStoreName).put(key, userId)
+    transaction.oncomplete = () => { database.close(); resolve() }
+    transaction.onerror = () => { database.close(); reject(transaction.error ?? new Error('Device key could not be saved.')) }
+    transaction.onabort = () => { database.close(); reject(transaction.error ?? new Error('Device key storage was interrupted.')) }
+  })
+}
 
-export const importPrivacyKey = async (input: string) => {
+export const forgetRememberedKey = async (userId: string) => {
+  const database = await openDeviceDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(deviceStoreName, 'readwrite')
+    transaction.objectStore(deviceStoreName).delete(userId)
+    transaction.oncomplete = () => { database.close(); resolve() }
+    transaction.onerror = () => { database.close(); reject(transaction.error ?? new Error('Device key could not be removed.')) }
+    transaction.onabort = () => { database.close(); reject(transaction.error ?? new Error('Device key removal was interrupted.')) }
+  })
+}
+
+export const createRecoveryPhrase = () => generateMnemonic(wordlist, 128)
+
+export const importRecoveryPhrase = async (input: string) => {
+  const phrase = input.trim().toLowerCase().replace(/\s+/gu, ' ')
+  if (!validateMnemonic(phrase, wordlist)) throw new Error('That recovery phrase is not recognised.')
+  const seed = await mnemonicToSeedWebcrypto(phrase)
+  try {
+    return await importAesKey(seed.slice(0, 32))
+  } finally {
+    seed.fill(0)
+  }
+}
+
+// Kept only to let existing early adopters continue using their original key.
+export const importLegacyPrivacyKey = async (input: string) => {
   const normalized = input.replace(/[\s·.]/gu, '')
   const raw = fromBase64Url(normalized)
   if (raw.byteLength !== 32) throw new Error('A Privacy Key must contain 32 random bytes.')
-  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+  return importAesKey(raw)
 }
 
 const encrypt = async (key: CryptoKey, message: string, userId: string): Promise<Ciphertext> => {

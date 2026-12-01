@@ -17,9 +17,9 @@ Create `web/.env.local` from [web/.env.example](web/.env.example) and add your S
 
 ## Private-record encryption
 
-GreenRed encrypts each note in the browser with a user-held Privacy Key before it is sent to Supabase. The key is never stored in the database, browser storage, or Vercel environment variables, so a database dashboard only receives ciphertext and record metadata.
+GreenRed encrypts each note in the browser before it is sent to Supabase. A browser remembers its non-exportable encryption key in IndexedDB for normal daily use; Supabase and Vercel never receive that usable key, only ciphertext and record metadata. New browsers use a user-held 12-word Recovery Phrase once, then can remember the record too.
 
-Run the migrations before deploying the encrypted-record release. Existing plaintext records are preserved until their owner explicitly selects **Encrypt and remove originals** in the app; that migration encrypts them in the browser and deletes the plaintext copies atomically. A lost Privacy Key cannot be recovered, so users must save it somewhere they control.
+Run the migrations before deploying the encrypted-record release. Existing plaintext records are preserved until their owner explicitly selects **Encrypt and remove originals** in the app; that migration encrypts them in the browser and deletes the plaintext copies atomically. The Recovery Phrase is the only way to open an unremembered device, so users must save it somewhere they control.
 
 ## Deployments
 

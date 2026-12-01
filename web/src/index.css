@@ -108,6 +108,9 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .settings-row-title > p { max-width: 31ch; margin: 9px 0 0; color: #506252; font-size: 12px; line-height: 1.55; }
 .settings-row-content { display: grid; align-content: start; justify-items: start; gap: 12px; min-width: 0; }
 .settings-row-content small { display: block; color: #506252; font-size: 11px; line-height: 1.5; }
+.privacy-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.privacy-actions .quiet-button { min-height: 42px; }
+.device-steps { max-width: 42ch; margin: 0; padding-top: 2px; }
 .account-email { margin: 0; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
 .export-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .settings-export .quiet-button { min-height: 42px; }
@@ -255,9 +258,12 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .privacy-panel form, .privacy-panel > p { display: grid; width: 100%; gap: 18px; margin: 0; }
 .privacy-panel > p { color: #c3c9d0; font-size: 15px; line-height: 1.55; }
 .privacy-panel form label { display: grid; gap: 7px; color: #dfe3e8; font-size: 13px; font-weight: 800; }
-.privacy-panel form input { min-height: 54px; border: 1px solid #41464e; border-radius: var(--radius-control); background: #1a1d21; color: #f1f3f5; padding: 10px 12px; font-size: 14px; transition: border-color 160ms ease, background-color 160ms ease; }
-.privacy-panel form input:focus { border-color: #74d598; background: #20242a; }
-.privacy-panel .privacy-key { display: block; border: 1px solid #41464e; border-radius: var(--radius-control); margin: 0; padding: 14px; color: #f1f3f5; font-size: 15px; font-weight: 800; line-height: 1.7; overflow-wrap: anywhere; }
+.privacy-panel form input, .privacy-panel form textarea { min-height: 54px; border: 1px solid #41464e; border-radius: var(--radius-control); background: #1a1d21; color: #f1f3f5; padding: 10px 12px; font-size: 14px; transition: border-color 160ms ease, background-color 160ms ease; }
+.privacy-panel form textarea { min-height: 116px; resize: vertical; line-height: 1.5; }
+.privacy-panel form input:focus, .privacy-panel form textarea:focus { border-color: #74d598; background: #20242a; }
+.privacy-panel form small { color: #aeb5bd; font-size: 12px; line-height: 1.45; }
+.privacy-panel .recovery-phrase { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 18px; margin: 0; padding: 16px 16px 16px 34px; border: 1px solid #41464e; border-radius: var(--radius-control); color: #f1f3f5; font-size: 13px; font-weight: 800; line-height: 1.45; }
+.privacy-panel .recovery-phrase li { padding-left: 2px; }
 .privacy-panel .primary { width: 100%; min-height: 54px; background: #f1f3f5; color: #15171a; font-size: 14px; }
 .privacy-panel .primary:not(:disabled):hover { background: #dfe3e8; }
 .privacy-panel .quiet-button { justify-self: start; color: #f1f3f5; border-color: #41464e; }

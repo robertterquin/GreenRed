@@ -13,8 +13,8 @@ values ('33333333-3333-3333-3333-333333333333', '2026-12-01', 'Original note.');
 set local role authenticated;
 set local request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select results_eq(
-  $$insert into public.user_crypto_profiles (user_id, verification_ciphertext, verification_iv)
-    values ('33333333-3333-3333-3333-333333333333', 'profile-ciphertext', 'profile-iv')
+  $$insert into public.user_crypto_profiles (user_id, crypto_version, verification_ciphertext, verification_iv)
+    values ('33333333-3333-3333-3333-333333333333', 2, 'profile-ciphertext', 'profile-iv')
     returning verification_ciphertext$$,
   array['profile-ciphertext'], 'the owner creates their encrypted-profile verifier'
 );
