@@ -406,3 +406,17 @@ html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-da
   .editor-status .lucide-loader-circle { animation: editor-spin 1s linear infinite; }
 }
 @keyframes editor-spin { to { transform: rotate(1turn); } }
+
+.recovery-guidance { display: grid; gap: 12px; }
+.privacy-panel .recovery-guidance h2 { margin: 0; color: #f1f3f5; font-size: 19px; line-height: 1.35; }
+.privacy-panel .recovery-guidance p { margin: 0; color: #c3c9d0; font-size: 13px; line-height: 1.6; }
+.recovery-settings { gap: 16px; }
+.remembered-status { display: flex; align-items: start; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; }
+.remembered-status svg { flex: none; margin-top: 2px; }
+.recovery-copy, .recovery-help { margin: 0; font-size: 13px; line-height: 1.6; max-width: 60ch; }
+.recovery-help { width: 100%; }
+.recovery-help summary { cursor: pointer; padding: 12px 0; font-weight: 700; }
+.recovery-help summary:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+.recovery-help ol { margin: 0; padding-left: 22px; }
+.recovery-help li + li { margin-top: 10px; }
+.recovery-help p { margin: 0 0 12px; }

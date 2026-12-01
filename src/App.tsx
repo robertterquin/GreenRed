@@ -523,7 +523,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
+  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -719,9 +719,15 @@ function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: Cry
     } finally { setWorking(false) }
   }
 
-  const content = mode === 'checking' ? <><h1>Opening your private record.</h1><p>Checking whether this browser already knows your record.</p></> : mode === 'error' ? <><h1>Private storage needs one step.</h1><p>{message?.text}</p></> : mode === 'create' ? <><h1>Save your Recovery Phrase.</h1><p>This browser will remember your private record. The phrase is only for a new device or a browser reset.</p></> : mode === 'legacy' ? <><h1>Welcome back.</h1><p>Enter your original Privacy Key once. This browser will remember it from now on.</p></> : <><h1>Unlock your notes.</h1><p>Enter your saved recovery phrase to unlock your encrypted notes in this browser.</p></>
+  const content = mode === 'checking' ? <><h1>Opening your private record.</h1><p>Checking whether this browser already knows your record.</p></> : mode === 'error' ? <><h1>Private storage needs one step.</h1><p>{message?.text}</p></> : mode === 'create' ? <><h1>Save your Recovery Phrase.</h1><p>Keep these 12 words somewhere safe so you can unlock your notes on another browser.</p></> : mode === 'legacy' ? <><h1>Welcome back.</h1><p>Enter your original Privacy Key once. This browser will remember it from now on.</p></> : <><h1>Unlock your notes.</h1><p>Enter your saved recovery phrase to unlock your encrypted notes in this browser.</p></>
 
-  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><motion.div {...dayPresence} transition={motionTransition}>{content}</motion.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'checking' || mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}><ol className="recovery-phrase" aria-label="Your twelve-word Recovery Phrase">{phrase.split(' ').map((word) => <li key={word}>{word}</li>)}</ol><button className="quiet-button" type="button" onClick={() => void copyPhrase()}><Copy size={16} aria-hidden />Copy Recovery Phrase</button><label><span>Type the full Recovery Phrase to confirm it is saved</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" spellCheck="false" required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Protecting…' : 'I saved my Recovery Phrase'}</button></form> : <form onSubmit={(event) => void unlock(event)}><label><span>{mode === 'legacy' ? 'Original Privacy Key' : 'Recovery Phrase'}</span><textarea value={input} onChange={(event) => setInput(event.target.value)} autoComplete="off" spellCheck="false" required /></label><small>{mode === 'legacy' ? 'This older key will be remembered by this browser after it opens your record.' : 'This is only needed on a new browser or device.'}</small><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Opening…' : 'Unlock notes'}</button></form>}</section></div></main>
+  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><motion.div {...dayPresence} transition={motionTransition}>{content}</motion.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'checking' || mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}>
+          <div className="recovery-guidance" id="recovery-guidance">
+            <h2>Keep a copy you can find later</h2>
+            <p>Save all 12 words in order in a password manager or on paper kept somewhere safe.</p>
+            <p>You’ll need them on a new browser, after clearing browser data, or after choosing “Forget this device”. Your account password handles sign-in separately.</p>
+            <p>If you lose the phrase and access to every remembered browser, GreenRed cannot recover your notes.</p>
+          </div><ol className="recovery-phrase" aria-label="Your twelve-word Recovery Phrase">{phrase.split(' ').map((word, index) => <li key={index}>{word}</li>)}</ol><button className="quiet-button" type="button" onClick={() => void copyPhrase()}><Copy size={16} aria-hidden />Copy Recovery Phrase</button><label><span>Type the full Recovery Phrase to confirm it is saved</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} aria-describedby="recovery-guidance" autoComplete="off" autoCapitalize="none" spellCheck="false" required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Protecting…' : 'I saved my Recovery Phrase'}</button></form> : <form onSubmit={(event) => void unlock(event)}><label><span>{mode === 'legacy' ? 'Original Privacy Key' : 'Recovery Phrase'}</span><textarea value={input} onChange={(event) => setInput(event.target.value)} autoComplete="off" spellCheck="false" required /></label><small>{mode === 'legacy' ? 'This older key will be remembered by this browser after it opens your record.' : 'Use your saved 12-word phrase. You may also need it after clearing browser data or forgetting this device. A password reset restores sign-in, but your phrase unlocks your notes.'}</small><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Opening…' : 'Unlock notes'}</button></form>}</section></div></main>
 }
 
 function LegacyMigration({ count, migrating, migrate }: { count: number; migrating: boolean; migrate: () => Promise<string | null> }) {
@@ -852,14 +858,37 @@ function Reflections({ selected, records }: { selected: string; records: Records
       </motion.div>
     </AnimatePresence>
   </> }
-function Settings({ email, theme, setTheme, records, forgetDevice, requestLogout }: { email: string; theme: Theme; setTheme: (theme: Theme) => void; records: Records; forgetDevice: () => void; requestLogout: () => void }) {
+function Settings({ userId, privacyKey, email, theme, setTheme, records, forgetDevice, requestLogout }: { userId: string; privacyKey: CryptoKey; email: string; theme: Theme; setTheme: (theme: Theme) => void; records: Records; forgetDevice: () => void; requestLogout: () => void }) {
   const [passwordMessage, setPasswordMessage] = useState<Message>(null)
   const [exportMessage, setExportMessage] = useState<Message>(null)
   const [newPassword, setNewPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [editingPassword, setEditingPassword] = useState(false)
   const [updatingPassword, setUpdatingPassword] = useState(false)
-  const [showDeviceSteps, setShowDeviceSteps] = useState(false)
+  const [deviceStatus, setDeviceStatus] = useState('Checking this browser…')
+  useEffect(() => {
+    let active = true
+    let checkVersion = 0
+    const checkDevice = async () => {
+      const version = ++checkVersion
+      try {
+        const rememberedKey = await loadRememberedKey(userId)
+        const verifier = await createVerifier(privacyKey, userId)
+        const remembered = rememberedKey && await verifyPrivacyKey(rememberedKey, verifier, userId)
+        if (active && version === checkVersion) {
+          setDeviceStatus(remembered ? 'This browser is remembered.' : 'This browser needs your recovery phrase next time.')
+        }
+      } catch {
+        if (active && version === checkVersion) setDeviceStatus('We could not check whether this browser is remembered.')
+      }
+    }
+    void checkDevice()
+    window.addEventListener('focus', checkDevice)
+    return () => {
+      active = false
+      window.removeEventListener('focus', checkDevice)
+    }
+  }, [privacyKey, userId])
   const updatePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const policyMessage = passwordPolicyMessage(assessPassword(newPassword, email))
@@ -912,8 +941,25 @@ function Settings({ email, theme, setTheme, records, forgetDevice, requestLogout
         <div className="settings-row-content"><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div>
       </section>
       <section className="settings-row privacy-setting">
-        <div className="settings-row-title"><h2><ShieldCheck size={18} aria-hidden />Private record</h2><p>Notes are encrypted here before they are saved. Supabase only receives ciphertext.</p></div>
-        <div className="settings-row-content"><small>This browser remembers your record.</small><div className="privacy-actions"><button className="quiet-button" type="button" onClick={() => setShowDeviceSteps((showing) => !showing)}><LaptopMinimal size={16} aria-hidden />Add another device</button><button className="quiet-button" type="button" onClick={forgetDevice}><LockKeyhole size={16} aria-hidden />Forget this device</button></div><AnimatePresence mode="wait" initial={false}>{showDeviceSteps && <motion.p className="settings-message device-steps" {...dayPresence} transition={motionTransition}>Sign in on the new device, then enter the recovery secret you saved once. That browser can remember your record too.</motion.p>}</AnimatePresence></div>
+        <div className="settings-row-title"><h2><ShieldCheck size={18} aria-hidden />Recovery &amp; devices</h2><p>Keep access to your encrypted notes.</p></div>
+        <div className="settings-row-content recovery-settings">
+          <p className="remembered-status" role="status"><LaptopMinimal size={18} aria-hidden />{deviceStatus}</p>
+          <p className="recovery-copy">Your password signs you in. Your saved recovery phrase unlocks your notes on another browser or after browser data is cleared.</p>
+          <details className="recovery-help">
+            <summary>Open your notes on another device</summary>
+            <ol>
+              <li>Open GreenRed on the new device and sign in to this account.</li>
+              <li>Enter your saved recovery phrase when asked to unlock your notes. Older accounts use their original Privacy Key.</li>
+              <li>Once unlocked, that browser remembers your notes too. Use “Forget this device” when leaving a shared device.</li>
+            </ol>
+          </details>
+          <details className="recovery-help">
+            <summary>Can’t find your recovery phrase?</summary>
+            <p>Keep this browser’s data and remembered key while you look for your saved copy. You can export your readable notes from Your data below.</p>
+            <p>If you lose both your phrase and access to a remembered browser, GreenRed cannot recover the encrypted notes. Resetting your account password does not replace the phrase.</p>
+          </details>
+          <button className="quiet-button" type="button" onClick={forgetDevice}><LockKeyhole size={16} aria-hidden />Forget this device</button>
+        </div>
       </section>
       <section className="settings-row settings-password">
         <div className="settings-row-title"><h2><KeyRound size={18} aria-hidden />Password</h2><p>Change it only when you need to.</p></div>
