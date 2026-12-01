@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronLeft, ChevronRight, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LaptopMinimal, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LaptopMinimal, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import { createRecoveryPhrase, createVerifier, decryptRecord, encryptRecord, forgetRememberedKey, importLegacyPrivacyKey, importRecoveryPhrase, loadRememberedKey, rememberKeyOnDevice, verifyPrivacyKey } from './lib/record-crypto'
+import { assessPassword, passwordMinimumLength, passwordPolicyMessage } from './lib/password-policy'
 import './index.css'
 import './shell.css'
 
@@ -457,7 +458,7 @@ export default function App() {
   if (!isSupabaseConfigured) return <MotionConfig reducedMotion="user"><SetupRequired /></MotionConfig>
   if (checkingSession) return <MotionConfig reducedMotion="user"><OpeningRecord /></MotionConfig>
   if (!session) return <MotionConfig reducedMotion="user"><Auth initialMessage={sessionError} /></MotionConfig>
-  if (recoveringPassword) return <MotionConfig reducedMotion="user"><UpdatePassword complete={() => setRecoveringPassword(false)} /></MotionConfig>
+  if (recoveringPassword) return <MotionConfig reducedMotion="user"><UpdatePassword email={session.user.email ?? ''} complete={() => setRecoveringPassword(false)} /></MotionConfig>
   if (!privacyKey) return <MotionConfig reducedMotion="user"><PrivacyGate userId={session.user.id} onUnlock={setPrivacyKey} /></MotionConfig>
   if (legacyRecords?.length) return <MotionConfig reducedMotion="user"><LegacyMigration count={legacyRecords.length} migrating={migratingLegacy} migrate={migrateLegacyRecords} /></MotionConfig>
 
@@ -527,6 +528,10 @@ function Auth({ initialMessage }: { initialMessage: Message }) {
     event.preventDefault()
     const client = supabase
     if (!client) return
+    if (mode === 'sign-up') {
+      const policyMessage = passwordPolicyMessage(assessPassword(password, email))
+      if (policyMessage) { setMessage({ tone: 'error', text: policyMessage }); return }
+    }
     setSubmitting(true)
     setMessage(null)
     try {
@@ -552,16 +557,24 @@ function Auth({ initialMessage }: { initialMessage: Message }) {
     : mode === 'sign-up'
       ? { title: 'Make room for the whole day.', description: 'Keep what felt good. Name what felt hard. Both belong here.' }
       : { title: 'Come back when you’re ready.', description: 'Choose a new password, then return to your private record.' }
-  return <main className="auth auth-entry"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><AnimatePresence mode="wait" initial={false}><motion.div key={mode} {...dayPresence} transition={motionTransition}><h1>{story.title}</h1><p>{story.description}</p><span className="auth-paired-rule" aria-hidden><i /><i /></span></motion.div></AnimatePresence></section><div className="auth-entry-divider" aria-hidden="true" /><form className="auth-form" onSubmit={submit}><AnimatePresence mode="wait" initial={false}><motion.div className="auth-fields" key={mode} {...presence} transition={motionTransition}><h2>{title}</h2><label><span className="field-label"><Mail size={15} aria-hidden />Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required /></label>{mode !== 'reset' && <label><span className="field-label"><KeyRound size={15} aria-hidden />Password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={6} required /></label>}{message && <motion.p className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}<button className="primary" disabled={submitting}>{mode === 'sign-in' ? <LogIn size={16} aria-hidden /> : mode === 'sign-up' ? <UserPlus size={16} aria-hidden /> : <Send size={16} aria-hidden />}{submitting ? 'Working…' : mode === 'sign-in' ? 'Sign in' : mode === 'sign-up' ? 'Create account' : 'Send reset link'}</button><div className={`auth-links${mode === 'sign-in' ? '' : ' auth-links-single'}`}>{mode === 'sign-in' && <button className="text-button" type="button" onClick={() => { setMode('reset'); setMessage(null) }}><KeyRound size={15} aria-hidden />Forgot password?</button>}<button className="text-button" type="button" onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setMessage(null) }}>{mode === 'sign-in' ? <UserPlus size={15} aria-hidden /> : <ArrowLeft size={15} aria-hidden />}{mode === 'sign-in' ? 'Create an account' : 'Back to sign in'}</button></div></motion.div></AnimatePresence></form></div></main>
+  return <main className="auth auth-entry"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><AnimatePresence mode="wait" initial={false}><motion.div key={mode} {...dayPresence} transition={motionTransition}><h1>{story.title}</h1><p>{story.description}</p><span className="auth-paired-rule" aria-hidden><i /><i /></span></motion.div></AnimatePresence></section><div className="auth-entry-divider" aria-hidden="true" /><form className="auth-form" onSubmit={submit}><AnimatePresence mode="wait" initial={false}><motion.div className="auth-fields" key={mode} {...presence} transition={motionTransition}><h2>{title}</h2><label><span className="field-label"><Mail size={15} aria-hidden />Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required /></label>{mode !== 'reset' && <><label><span className="field-label"><KeyRound size={15} aria-hidden />Password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={mode === 'sign-up' ? passwordMinimumLength : undefined} required /></label>{mode === 'sign-up' && <PasswordGuidance password={password} email={email} />}</>}{message && <motion.p className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}<button className="primary" disabled={submitting}>{mode === 'sign-in' ? <LogIn size={16} aria-hidden /> : mode === 'sign-up' ? <UserPlus size={16} aria-hidden /> : <Send size={16} aria-hidden />}{submitting ? 'Working…' : mode === 'sign-in' ? 'Sign in' : mode === 'sign-up' ? 'Create account' : 'Send reset link'}</button><div className={`auth-links${mode === 'sign-in' ? '' : ' auth-links-single'}`}>{mode === 'sign-in' && <button className="text-button" type="button" onClick={() => { setMode('reset'); setMessage(null) }}><KeyRound size={15} aria-hidden />Forgot password?</button>}<button className="text-button" type="button" onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setMessage(null) }}>{mode === 'sign-in' ? <UserPlus size={15} aria-hidden /> : <ArrowLeft size={15} aria-hidden />}{mode === 'sign-in' ? 'Create an account' : 'Back to sign in'}</button></div></motion.div></AnimatePresence></form></div></main>
 }
 
-function UpdatePassword({ complete }: { complete: () => void }) {
+function PasswordGuidance({ password, email, confirmation }: { password: string; email: string; confirmation?: string }) {
+  const assessment = assessPassword(password, email)
+  const matches = confirmation !== undefined && confirmation.length > 0 && password === confirmation
+  return <div className="password-guidance" aria-label="Password requirements"><p>Use a memorable phrase of at least {passwordMinimumLength} characters.</p><ul><li className={assessment.hasMinimumLength ? 'met' : ''}>{assessment.hasMinimumLength ? <Check size={15} aria-hidden /> : <Circle size={15} aria-hidden />}At least {passwordMinimumLength} characters</li><li className={!assessment.includesEmail && email.length > 0 ? 'met' : ''}>{!assessment.includesEmail && email.length > 0 ? <Check size={15} aria-hidden /> : <Circle size={15} aria-hidden />}Does not contain your email</li>{confirmation !== undefined && <li className={matches ? 'met' : ''}>{matches ? <Check size={15} aria-hidden /> : <Circle size={15} aria-hidden />}{matches ? 'Passwords match' : 'Confirm the same password'}</li>}</ul></div>
+}
+
+function UpdatePassword({ email, complete }: { email: string; complete: () => void }) {
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [message, setMessage] = useState<Message>(null)
   const [submitting, setSubmitting] = useState(false)
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const policyMessage = passwordPolicyMessage(assessPassword(password, email))
+    if (policyMessage) { setMessage({ tone: 'error', text: policyMessage }); return }
     if (password !== confirmation) { setMessage({ tone: 'error', text: 'The passwords do not match.' }); return }
     setSubmitting(true); setMessage(null)
     const { error } = await supabase!.auth.updateUser({ password })
@@ -570,7 +583,7 @@ function UpdatePassword({ complete }: { complete: () => void }) {
     setMessage({ tone: 'success', text: 'Password updated. Your account is secure.' })
     complete()
   }
-  return <main className="auth"><motion.section {...presence} transition={motionTransition}><Brand /><h1>Choose a new password.</h1><p>Use at least six characters and keep it private.</p></motion.section><motion.form onSubmit={submit} {...dayPresence} transition={motionTransition}><h2>Update password</h2><label><span className="field-label"><KeyRound size={15} aria-hidden />New password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={6} required /></label><label><span className="field-label"><KeyRound size={15} aria-hidden />Confirm password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={6} required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={submitting}><KeyRound size={16} aria-hidden />{submitting ? 'Updating…' : 'Update password'}</button></motion.form></main>
+  return <main className="auth"><motion.section {...presence} transition={motionTransition}><Brand /><h1>Choose a new password.</h1><p>Use a memorable phrase of at least {passwordMinimumLength} characters.</p></motion.section><motion.form onSubmit={submit} {...dayPresence} transition={motionTransition}><h2>Update password</h2><label><span className="field-label"><KeyRound size={15} aria-hidden />New password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><PasswordGuidance password={password} email={email} confirmation={confirmation} /><label><span className="field-label"><KeyRound size={15} aria-hidden />Confirm password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={submitting}><KeyRound size={16} aria-hidden />{submitting ? 'Updating…' : 'Update password'}</button></motion.form></main>
 }
 
 function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: CryptoKey) => void }) {
@@ -771,7 +784,8 @@ function Settings({ email, theme, setTheme, records, forgetDevice, requestLogout
   const [showDeviceSteps, setShowDeviceSteps] = useState(false)
   const updatePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (newPassword.length < 6) { setPasswordMessage({ tone: 'error', text: 'Use at least six characters.' }); return }
+    const policyMessage = passwordPolicyMessage(assessPassword(newPassword, email))
+    if (policyMessage) { setPasswordMessage({ tone: 'error', text: policyMessage }); return }
     if (newPassword !== confirmation) { setPasswordMessage({ tone: 'error', text: 'The passwords do not match.' }); return }
     setUpdatingPassword(true)
     setPasswordMessage(null)
@@ -826,7 +840,7 @@ function Settings({ email, theme, setTheme, records, forgetDevice, requestLogout
       <section className="settings-row settings-password">
         <div className="settings-row-title"><h2><KeyRound size={18} aria-hidden />Password</h2><p>Change it only when you need to.</p></div>
         <div className="settings-row-content">
-          <AnimatePresence mode="wait" initial={false}>{editingPassword ? <motion.form key="password-form" className="settings-password-form" onSubmit={(event) => void updatePassword(event)} {...dayPresence} transition={motionTransition}><label><span>New password</span><input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={6} required /></label><label><span>Confirm new password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={6} required /></label><div className="password-actions"><button className="primary" disabled={updatingPassword}><KeyRound size={16} aria-hidden />{updatingPassword ? 'Updating…' : 'Update password'}</button><button className="quiet-button" type="button" onClick={cancelPasswordChange} disabled={updatingPassword}>Cancel</button></div></motion.form> : <motion.div key="password-action" {...presence} transition={motionTransition}><button className="quiet-button" type="button" onClick={() => { setPasswordMessage(null); setEditingPassword(true) }}><KeyRound size={16} aria-hidden />Change password</button></motion.div>}</AnimatePresence>
+          <AnimatePresence mode="wait" initial={false}>{editingPassword ? <motion.form key="password-form" className="settings-password-form" onSubmit={(event) => void updatePassword(event)} {...dayPresence} transition={motionTransition}><label><span>New password</span><input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><PasswordGuidance password={newPassword} email={email} confirmation={confirmation} /><label><span>Confirm new password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><div className="password-actions"><button className="primary" disabled={updatingPassword}><KeyRound size={16} aria-hidden />{updatingPassword ? 'Updating…' : 'Update password'}</button><button className="quiet-button" type="button" onClick={cancelPasswordChange} disabled={updatingPassword}>Cancel</button></div></motion.form> : <motion.div key="password-action" {...presence} transition={motionTransition}><button className="quiet-button" type="button" onClick={() => { setPasswordMessage(null); setEditingPassword(true) }}><KeyRound size={16} aria-hidden />Change password</button></motion.div>}</AnimatePresence>
           <AnimatePresence mode="wait" initial={false}>{passwordMessage && <motion.p key={passwordMessage.text} className={`status-message settings-message ${passwordMessage.tone}`} {...presence} transition={motionTransition} role={passwordMessage.tone === 'error' ? 'alert' : 'status'}>{passwordMessage.text}</motion.p>}</AnimatePresence>
         </div>
       </section>

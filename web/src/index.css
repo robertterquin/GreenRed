@@ -119,6 +119,13 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .settings-password-form label { display: grid; gap: 6px; color: #17231b; font-size: 11px; font-weight: 800; }
 .settings-password-form input { min-height: 44px; border: 1px solid #aab8ab; border-radius: var(--radius-control); background: transparent; color: #17231b; padding: 10px 12px; transition: border-color 160ms ease, background-color 160ms ease; }
 .settings-password-form input:focus { border-color: #17683e; background: #f5faf5; }
+.password-guidance { display: grid; gap: 8px; margin-top: -4px; color: #667668; font-size: 11px; line-height: 1.45; }
+.password-guidance > p { margin: 0; }
+.password-guidance ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.password-guidance li { display: flex; align-items: center; gap: 7px; color: #667668; }
+.password-guidance li svg { color: #87968a; }
+.password-guidance li.met { color: #17683e; }
+.password-guidance li.met svg { color: #237e4b; }
 .password-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 4px; }
 .password-actions .quiet-button { min-height: 44px; }
 .export-note { display: flex !important; align-items: center; gap: 7px; }
@@ -248,6 +255,11 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .auth-entry .auth-fields input { min-height: 54px; border-color: #41464e; background: #1a1d21; color: #f1f3f5; font-size: 14px; }
 .auth-entry .auth-fields input::placeholder { color: #858d97; }
 .auth-entry .auth-fields input:focus { border-color: #74d598; background: #20242a; }
+.auth-entry .password-guidance { color: #aeb5bd; }
+.auth-entry .password-guidance li { color: #aeb5bd; }
+.auth-entry .password-guidance li svg { color: #747c86; }
+.auth-entry .password-guidance li.met { color: #b7e6c8; }
+.auth-entry .password-guidance li.met svg { color: #74d598; }
 .auth-entry .auth-fields .primary { width: 100%; min-height: 54px; background: #f1f3f5; color: #15171a; font-size: 14px; }
 .auth-entry .auth-fields .primary:not(:disabled):hover { background: #dfe3e8; }
 .auth-entry .auth-links { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: 2px; }

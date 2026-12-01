@@ -360,6 +360,10 @@ html[data-theme='dark'] .auth-entry section.auth-story { background: transparent
 html[data-theme='dark'] .auth input, html[data-theme='dark'] .settings-password-form input { border-color: #3d4248; background: #1d2024; color: #f1f3f5; }
 html[data-theme='dark'] .auth input:focus, html[data-theme='dark'] .settings-password-form input:focus { border-color: #74d598; background: #252a2f; }
 html[data-theme='dark'] .settings-password-form label { color: #f1f3f5; }
+html[data-theme='dark'] .settings-password-form .password-guidance, html[data-theme='dark'] .settings-password-form .password-guidance li { color: #bac0c8; }
+html[data-theme='dark'] .settings-password-form .password-guidance li svg { color: #747c86; }
+html[data-theme='dark'] .settings-password-form .password-guidance li.met { color: #b7e6c8; }
+html[data-theme='dark'] .settings-password-form .password-guidance li.met svg { color: #74d598; }
 html[data-theme='dark'] .account-email { color: #f1f3f5; }
 html[data-theme='dark'] .setup, html[data-theme='dark'] .confirmation-dialog { border-color: #565d66; background: #1d2024; color: #f1f3f5; }
 html[data-theme='dark'] .confirmation-backdrop { background: rgba(0, 0, 0, .72); }
