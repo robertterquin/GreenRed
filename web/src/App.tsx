@@ -117,18 +117,25 @@ export default function App() {
     const client = supabase
     if (!client) return
 
-    void client.auth.getSession()
-      .then(({ data, error }) => {
-        if (error) {
-          setSessionError({ tone: 'error', text: 'We could not restore your session. Please sign in again.' })
-          return
-        }
-        setSession(data.session)
-      })
-      .catch(() => setSessionError({ tone: 'error', text: 'We could not reach GreenRed. Check your connection and try again.' }))
+    void (async () => {
+      const { data, error } = await client.auth.getSession()
+      if (error) throw error
+      if (!data.session) return
+
+      // getSession reads local browser storage. Validate the account with Auth so
+      // an old token does not keep a deleted user inside the private-record flow.
+      const { data: userData, error: userError } = await client.auth.getUser()
+      if (userError || !userData.user) {
+        await client.auth.signOut({ scope: 'local' })
+        return
+      }
+      setSession(data.session)
+    })()
+      .catch(() => setSessionError({ tone: 'error', text: 'We could not restore your session. Please sign in again.' }))
       .finally(() => setCheckingSession(false))
 
     const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'INITIAL_SESSION') return
       setSession(nextSession)
       setSessionError(null)
       if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true)
