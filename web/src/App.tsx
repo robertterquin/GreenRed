@@ -445,13 +445,6 @@ export default function App() {
       }
       return
     }
-    try {
-      await forgetRememberedKey(session!.user.id)
-    } catch {
-      setConfirmingAction(false)
-      setConfirmationError('This browser could not remove its local key. Try again.')
-      return
-    }
     const { error } = await supabase!.auth.signOut()
     setConfirmingAction(false)
     if (error) {
@@ -492,7 +485,7 @@ function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: 
         ? 'Both notes are empty. Saving now will permanently remove this record.'
         : isForgettingDevice
           ? 'This removes the remembered key from this browser. Your encrypted notes stay safe, but you’ll need the recovery secret you saved to open them here again.'
-          : 'Your private notes stay safely stored. You’ll need the recovery secret you saved if you sign in here again.'
+          : 'This only signs you out. This browser will still remember your private record when you sign in again. On a shared device, forget this device first.'
   const safeLabel = isLeaving ? 'Keep writing' : isRemoval ? 'Keep this record' : isForgettingDevice ? 'Keep this device remembered' : 'Stay signed in'
   const confirmLabel = action.type === 'open-day' ? `Discard and open ${new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric' }).format(new Date(`${action.date}T12:00:00`))}` : action.type === 'leave-today' ? 'Discard changes' : isRemoval ? 'Remove record' : isForgettingDevice ? 'Forget this device' : 'Sign out'
 
