@@ -222,8 +222,8 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-    transition-duration: 1ms !important;
   }
+  .primary svg, .text-button svg, .theme-track > span { transform: none !important; transition: none !important; }
 }
 
 /* Sign-in: a quiet return rather than a promotional split screen. */
