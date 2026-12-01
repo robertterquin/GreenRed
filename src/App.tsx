@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LaptopMinimal, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, LoaderCircle, WifiOff, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LaptopMinimal, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import { createRecoveryPhrase, createVerifier, decryptRecord, encryptRecord, forgetRememberedKey, importLegacyPrivacyKey, importRecoveryPhrase, loadRememberedKey, rememberKeyOnDevice, verifyPrivacyKey } from './lib/record-crypto'
@@ -96,12 +96,13 @@ export default function App() {
 
   useEffect(() => {
     const handleOnline = () => {
+      failedAutoSaveRef.current = null
       setIsOnline(true)
-      setStatus((current) => current?.text.startsWith('You’re offline') ? null : current)
+      setStatus((current) => current?.text === 'Couldn’t save' ? null : current)
     }
     const handleOffline = () => {
       setIsOnline(false)
-      setStatus({ tone: 'error', text: 'You’re offline. Changes will save when you reconnect.' })
+      // Connectivity is shown directly from isOnline and the current draft.
     }
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
@@ -246,7 +247,7 @@ export default function App() {
     const client = supabase
     if (!client || !session || !privacyKey || date !== isoToday()) return false
     if (!isOnline) {
-      setStatus({ tone: 'error', text: 'You’re offline. Changes will save when you reconnect.' })
+      // Connectivity is shown directly from isOnline and the current draft.
       return false
     }
 
@@ -271,11 +272,13 @@ export default function App() {
       setRecords((current) => ({ ...current, [date]: saved }))
       if (selectedRef.current === date && draftRef.current.green === value.green && draftRef.current.red === value.red) setDraft(saved)
       failedAutoSaveRef.current = null
-      setStatus({ tone: 'success', text: 'Saved' })
+      if (selectedRef.current === date) setStatus(null)
       return true
     } catch {
       if (source === 'auto') failedAutoSaveRef.current = draftKey
-      setStatus({ tone: 'error', text: 'This record could not be saved. Check your connection and try again.' })
+      if (selectedRef.current === date && draftRef.current.green === value.green && draftRef.current.red === value.red) {
+        setStatus({ tone: 'error', text: 'Couldn’t save' })
+      }
       return false
     } finally {
       setSaving(false)
@@ -659,9 +662,9 @@ function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: Cry
     } finally { setWorking(false) }
   }
 
-  const content = mode === 'checking' ? <><h1>Opening your private record.</h1><p>Checking whether this browser already knows your record.</p></> : mode === 'error' ? <><h1>Private storage needs one step.</h1><p>{message?.text}</p></> : mode === 'create' ? <><h1>Save your Recovery Phrase.</h1><p>This browser will remember your private record. The phrase is only for a new device or a browser reset.</p></> : mode === 'legacy' ? <><h1>Welcome back.</h1><p>Enter your original Privacy Key once. This browser will remember it from now on.</p></> : <><h1>Open this new device.</h1><p>Enter the Recovery Phrase you saved when you created your record. This browser will remember it after that.</p></>
+  const content = mode === 'checking' ? <><h1>Opening your private record.</h1><p>Checking whether this browser already knows your record.</p></> : mode === 'error' ? <><h1>Private storage needs one step.</h1><p>{message?.text}</p></> : mode === 'create' ? <><h1>Save your Recovery Phrase.</h1><p>This browser will remember your private record. The phrase is only for a new device or a browser reset.</p></> : mode === 'legacy' ? <><h1>Welcome back.</h1><p>Enter your original Privacy Key once. This browser will remember it from now on.</p></> : <><h1>Unlock your notes.</h1><p>Enter your saved recovery phrase to unlock your encrypted notes in this browser.</p></>
 
-  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><motion.div {...dayPresence} transition={motionTransition}>{content}</motion.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'checking' || mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}><ol className="recovery-phrase" aria-label="Your twelve-word Recovery Phrase">{phrase.split(' ').map((word) => <li key={word}>{word}</li>)}</ol><button className="quiet-button" type="button" onClick={() => void copyPhrase()}><Copy size={16} aria-hidden />Copy Recovery Phrase</button><label><span>Type the full Recovery Phrase to confirm it is saved</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" spellCheck="false" required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Protecting…' : 'I saved my Recovery Phrase'}</button></form> : <form onSubmit={(event) => void unlock(event)}><label><span>{mode === 'legacy' ? 'Original Privacy Key' : 'Recovery Phrase'}</span><textarea value={input} onChange={(event) => setInput(event.target.value)} autoComplete="off" spellCheck="false" required /></label><small>{mode === 'legacy' ? 'This older key will be remembered by this browser after it opens your record.' : 'This is only needed on a new browser or device.'}</small><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Opening…' : 'Open private record'}</button></form>}</section></div></main>
+  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><motion.div {...dayPresence} transition={motionTransition}>{content}</motion.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'checking' || mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}><ol className="recovery-phrase" aria-label="Your twelve-word Recovery Phrase">{phrase.split(' ').map((word) => <li key={word}>{word}</li>)}</ol><button className="quiet-button" type="button" onClick={() => void copyPhrase()}><Copy size={16} aria-hidden />Copy Recovery Phrase</button><label><span>Type the full Recovery Phrase to confirm it is saved</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" spellCheck="false" required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Protecting…' : 'I saved my Recovery Phrase'}</button></form> : <form onSubmit={(event) => void unlock(event)}><label><span>{mode === 'legacy' ? 'Original Privacy Key' : 'Recovery Phrase'}</span><textarea value={input} onChange={(event) => setInput(event.target.value)} autoComplete="off" spellCheck="false" required /></label><small>{mode === 'legacy' ? 'This older key will be remembered by this browser after it opens your record.' : 'This is only needed on a new browser or device.'}</small><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Opening…' : 'Unlock notes'}</button></form>}</section></div></main>
 }
 
 function LegacyMigration({ count, migrating, migrate }: { count: number; migrating: boolean; migrate: () => Promise<string | null> }) {
@@ -680,20 +683,34 @@ function Brand() { return <div className="brand"><BrandMark />greenred</div> }
 function Today({ selected, draft, setDraft, save, saving, loading, status, isDirty, records, selectDate, readOnly, isOnline }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; selectDate: (date: string) => void; readOnly: boolean; isOnline: boolean }) {
   const clearingRecord = !draft.green.trim() && !draft.red.trim() && Boolean(records[selected])
   const isPastDay = selected < isoToday()
-  const shouldRetrySave = status?.tone === 'error' && isDirty
-  const message = status?.text ?? (loading ? 'Loading your private record…' : !isOnline ? 'You’re offline. Changes will save when you reconnect.' : readOnly ? isPastDay ? 'This day is closed.' : 'This day has not arrived yet.' : saving ? 'Saving…' : isDirty ? clearingRecord ? 'Save to remove this record.' : 'Changes waiting to save…' : records[selected] ? 'Saved' : 'This day is open')
+  const headerRef = useRef<HTMLElement>(null)
+  const previousDate = useRef(selected)
+  useEffect(() => {
+    if (previousDate.current !== selected) headerRef.current?.scrollIntoView({ block: 'start' })
+    previousDate.current = selected
+  }, [selected])
+
+  const shouldRetrySave = isOnline && isDirty && status?.text === 'Couldn’t save'
+  let message = status?.text ?? ''
+  if (loading) message = 'Loading your notes…'
+  else if (!isOnline && (!status || shouldRetrySave || status.text === 'Couldn’t save')) message = isDirty ? 'Offline · Changes pending' : 'Offline'
+  else if (saving) message = 'Saving…'
+  else if (!message && readOnly) message = isPastDay ? 'Past days stay as they were written.' : 'This day opens when it arrives.'
+  else if (!message && isDirty) message = clearingRecord ? 'Save to remove this record.' : 'Changes pending'
+  else if (!message && records[selected]) message = 'Saved'
+  const StatusIcon = !isOnline ? WifiOff : saving ? LoaderCircle : status?.tone === 'error' ? AlertTriangle : message === 'Saved' ? CircleCheck : null
 
   return <>
-    <header className="today-header">
+    <header className="today-header" ref={headerRef}>
       <div><time className="today-date">{label(selected)}</time><h1>How did the day hold you?</h1><p>What went well and what felt hard can live together.</p></div>
-      <div className="today-actions"><AnimatePresence mode="wait" initial={false}><motion.small key={`${selected}-${message}`} className={`status-message ${status?.tone ?? ''}`} {...dayPresence} transition={motionTransition} aria-live="polite">{message}</motion.small></AnimatePresence><div className="today-navigation"><button className="quiet-button" type="button" onClick={() => selectDate(shiftDate(selected, -1))} aria-label="Open yesterday"><ChevronLeft size={15} aria-hidden />Yesterday</button><button className="quiet-button" type="button" onClick={() => selectDate(isoToday())}><CalendarDays size={15} aria-hidden />Today</button></div></div>
+      <div className="today-actions"><div className="today-navigation"><button className="quiet-button" type="button" onClick={() => selectDate(shiftDate(selected, -1))} aria-label="Open previous day"><ChevronLeft size={15} aria-hidden />{isPastDay ? 'Previous day' : 'Yesterday'}</button>{isPastDay && <button className="quiet-button" type="button" onClick={() => selectDate(isoToday())}><CalendarDays size={15} aria-hidden />Back to today</button>}</div></div>
     </header>
     <div className="split">
       <AnimatePresence mode="wait" initial={false}>
         <motion.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
           <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading || readOnly} /></label></article>
           <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading || readOnly} /></label></article>
-          <div className="today-save">{readOnly && <small>{isPastDay ? 'Past days stay as they were written.' : 'This day opens when it arrives.'}</small>}{!readOnly && <button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : shouldRetrySave ? 'Try saving again' : 'Save now'}</button>}</div>
+          <div className="today-save"><span className="editor-status" role="status" aria-atomic="true">{StatusIcon && <StatusIcon size={16} aria-hidden />}{message}</span>{!readOnly && <button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty || !isOnline}><Save size={16} aria-hidden />{shouldRetrySave ? 'Try again' : 'Save now'}</button>}</div>
         </motion.section>
       </AnimatePresence>
       <Summary key={selected.slice(0, 7)} selected={selected} records={records} selectDate={selectDate} />
@@ -766,6 +783,10 @@ function Reflections({ selected, records }: { selected: string; records: Records
       <motion.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
         <section className="reflection-feed" aria-label="Notes">
           <div className="reflection-tools"><label className="reflection-search"><Search size={16} aria-hidden /><span className="sr-only">Find a word in this month</span><input type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} placeholder="Find a word in this month" /></label><div className="reflection-filters" aria-label="Filter notes">{(['all', 'green', 'red', 'both'] as const).map((option) => <button className={filter === option ? 'active' : ''} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} key={option}>{option === 'all' ? 'All' : option[0].toUpperCase() + option.slice(1)}</button>)}</div></div>
+          {(searchTerm || filter !== 'all') && <div className="reflection-results">
+            <span role="status">{matchingEntries.length} matching {matchingEntries.length === 1 ? 'day' : 'days'}</span>
+            <button className="quiet-button" onClick={() => { setQuery(''); setFilter('all') }}>Clear search and filters</button>
+          </div>}
           {matchingEntries.length ? <div className="reflection-list"><AnimatePresence initial={false} mode="popLayout">{matchingEntries.map(([date, entry], index) => {
             const formattedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(`${date}T12:00:00`))
             return <motion.article layout className="reflection-day" key={date} {...dayPresence} exit={{ opacity: 0, y: -2 }} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time>{formattedDate}</time><div className="reflection-day-content">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><span>{entry.green}</span></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><span>{entry.red}</span></p>}</div></motion.article>

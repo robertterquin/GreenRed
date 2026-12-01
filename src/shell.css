@@ -392,3 +392,17 @@ html[data-theme='dark'] .reflection-filters button { border-color: #3d4248; colo
 html[data-theme='dark'] .reflection-filters button:hover { border-color: #727983; }
 html[data-theme='dark'] .reflection-filters button.active { border-color: #f1f3f5; background: #f1f3f5; color: #15171a; }
 html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-day { border-color: #3d4248; }
+
+.editor-status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 24px; }
+.editor-status svg { flex: none; }
+.today-save { min-height: 60px; }
+.reflection-results { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; font-size: 13px; }
+@media (max-width: 760px) {
+  .record textarea { font-size: 16px; scroll-margin-block: 20px 90px; }
+  .today-save { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; }
+  .today-save .primary { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .editor-status .lucide-loader-circle { animation: editor-spin 1s linear infinite; }
+}
+@keyframes editor-spin { to { transform: rotate(1turn); } }
