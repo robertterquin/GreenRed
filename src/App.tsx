@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LaptopMinimal, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LaptopMinimal, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import { createRecoveryPhrase, createVerifier, decryptRecord, encryptRecord, forgetRememberedKey, importLegacyPrivacyKey, importRecoveryPhrase, loadRememberedKey, rememberKeyOnDevice, verifyPrivacyKey } from './lib/record-crypto'
@@ -35,12 +35,6 @@ const dayPresence = { initial: { opacity: 0, y: 3 }, animate: { opacity: 1, y: 0
 const isoToday = () => {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-const shiftDate = (date: string, offset: number) => {
-  const next = new Date(`${date}T12:00:00`)
-  next.setDate(next.getDate() + offset)
-  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
 }
 
 const mark = (day?: Day) => day?.green && day?.red ? 'both' : day?.green ? 'green' : day?.red ? 'red' : 'open'
@@ -685,18 +679,18 @@ function Today({ selected, draft, setDraft, save, saving, loading, status, isDir
 
   return <>
     <header className="today-header">
-      <div><time className="today-date">{label(selected)}</time><h1>How did the day hold you?</h1><p>What went well and what felt hard can live together.</p></div>
-      <div className="today-actions"><AnimatePresence mode="wait" initial={false}><motion.small key={`${selected}-${message}`} className={`status-message ${status?.tone ?? ''}`} {...dayPresence} transition={motionTransition} aria-live="polite">{message}</motion.small></AnimatePresence><div className="today-navigation"><button className="quiet-button" type="button" onClick={() => selectDate(shiftDate(selected, -1))} aria-label="Open yesterday"><ChevronLeft size={15} aria-hidden />Yesterday</button><button className="quiet-button" type="button" onClick={() => selectDate(isoToday())}><CalendarDays size={15} aria-hidden />Today</button></div></div>
+      <div><h1>Today</h1><time className="today-date">{label(selected)}</time><p>Write either note, or both.</p></div>
+      <div className="today-actions"><AnimatePresence mode="wait" initial={false}><motion.small key={`${selected}-${message}`} className={`status-message ${status?.tone ?? ''}`} {...dayPresence} transition={motionTransition} aria-live="polite">{message}</motion.small></AnimatePresence></div>
     </header>
     <div className="split">
       <AnimatePresence mode="wait" initial={false}>
         <motion.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
-          <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading || readOnly} /></label></article>
-          <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading || readOnly} /></label></article>
+          <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN · WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well…" maxLength={1200} disabled={loading || readOnly} /></label></article>
+          <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED · WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard…" maxLength={1200} disabled={loading || readOnly} /></label></article>
           <div className="today-save">{readOnly && <small>{isPastDay ? 'Past days stay as they were written.' : 'This day opens when it arrives.'}</small>}{!readOnly && <button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty}><Save size={16} aria-hidden />{saving ? 'Saving…' : loading ? 'Loading…' : shouldRetrySave ? 'Try saving again' : 'Save now'}</button>}</div>
         </motion.section>
       </AnimatePresence>
-      <Summary key={selected.slice(0, 7)} selected={selected} records={records} selectDate={selectDate} />
+      <details className="calendar-disclosure"><summary><CalendarDays size={16} aria-hidden />Browse days</summary><Summary key={selected.slice(0, 7)} selected={selected} records={records} selectDate={selectDate} /></details>
     </div>
   </>
 }
@@ -758,10 +752,10 @@ function Reflections({ selected, records }: { selected: string; records: Records
 
   return <>
     <header className="calendar-header">
-      <div><h1>Read the month back.</h1><p>Your notes, in date order.</p></div>
+      <div><h1>Reflections</h1></div>
       <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><AnimatePresence mode="wait" initial={false}><motion.strong key={monthName} {...presence} transition={motionTransition}>{monthName}</motion.strong></AnimatePresence><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>
     </header>
-    <section className="monthly-recap" aria-label={`${monthName} recap`}><div><h2>{entries.length ? `You left yourself notes on ${entries.length} ${entries.length === 1 ? 'day' : 'days'} this month.` : 'Nothing was written this month.'}</h2>{bothNoteDays > 0 && <p>{bothNoteDays === 1 ? 'One day held both green and red notes.' : `${bothNoteDays} days held both green and red notes.`}</p>}</div><p className="recap-prompt">{recapPrompt}</p></section>
+    <section className="monthly-recap" aria-label={`${monthName} recap`}><p>{entries.length ? `${entries.length} ${entries.length === 1 ? 'day' : 'days'} recorded` : 'No notes this month'}{bothNoteDays > 0 && ` · ${bothNoteDays} with both notes`}</p><p className="recap-prompt">{recapPrompt}</p></section>
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
         <section className="reflection-feed" aria-label="Notes">
@@ -823,12 +817,8 @@ function Settings({ email, theme, setTheme, records, forgetDevice, requestLogout
   }
   const hasRecords = exportRows(records).length > 0
   return <>
-    <header className="settings-header"><div><h1>Settings</h1><p>Choose what feels right for your private record.</p></div></header>
+    <header className="settings-header"><div><h1>Settings</h1><p>{email}</p></div></header>
     <section className="settings" aria-label="Account settings">
-      <section className="settings-row account-setting">
-        <div className="settings-row-title"><h2><UserRound size={18} aria-hidden />Account</h2><p>Your record is connected to this signed-in account.</p></div>
-        <div className="settings-row-content"><p className="account-email">{email}</p><small>Saved notes stay linked to this account.</small></div>
-      </section>
       <section className="settings-row appearance-setting">
         <div className="settings-row-title"><h2>{theme === 'dark' ? <Moon size={18} aria-hidden /> : <Sun size={18} aria-hidden />}Appearance</h2><p>Choose the view that is easiest on your eyes.</p></div>
         <div className="settings-row-content"><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div>

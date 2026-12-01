@@ -49,6 +49,30 @@ nav button.active { color: #f7f8f2; font-weight: 800; }
 .nav-active { position: absolute; z-index: 0; inset: 0; background: #17231b; }
 .app > main { padding: 48px 56px; }
 
+/* Quiet Journal: reserve color for the meaning of each note. */
+.app > main { padding: clamp(28px, 4vw, 64px); }
+.today-header h1, .calendar-header h1, .settings-header h1 { font-size: clamp(28px, 2.4vw, 36px); letter-spacing: -.035em; }
+.today-header { align-items: start; }
+.today-header .today-date { margin: 14px 0 0; font-size: 14px; font-weight: 700; }
+.today-header p { font-size: 14px; }
+.split { display: block; }
+.daily-record { gap: 16px; }
+.record, .record.green, .record.red { border-color: #aab8ab; background: #fbfcf9; padding: 24px; }
+.record b { display: flex; align-items: center; gap: 9px; }
+.record b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #17683e; }
+.record.red b::before { background: #b9453f; }
+.record textarea { font-size: 15px; }
+.calendar-disclosure { width: min(100%, 330px); margin-top: 30px; }
+.calendar-disclosure > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 13px; font-weight: 700; }
+.calendar-disclosure .summary { margin-top: 12px; border: 1px solid #aab8ab; border-radius: 12px; padding: 18px; }
+@media (max-width: 760px) {
+  .app > main { padding: 28px 20px calc(96px + env(safe-area-inset-bottom)); }
+  .today-header .today-actions { width: auto; }
+  .record { min-height: 170px; }
+  .record textarea { min-height: 105px; }
+  .calendar-disclosure { width: 100%; }
+}
+
 header { display: flex; justify-content: space-between; align-items: end; gap: var(--space-3); border-bottom: 1px solid #aab8ab; padding: 8px 0 var(--space-4); }
 h1 { font-size: 35px; letter-spacing: -.04em; margin: 0; line-height: 1; }
 h2 { font-size: 23px; letter-spacing: -.04em; }
