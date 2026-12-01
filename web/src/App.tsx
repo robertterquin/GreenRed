@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronLeft, ChevronRight, Download, FileJson, FileSpreadsheet, KeyRound, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, ChevronLeft, ChevronRight, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
+import { createPrivacyKey, createVerifier, decryptRecord, encryptRecord, formatPrivacyKey, importPrivacyKey, verifyPrivacyKey } from './lib/record-crypto'
 import './index.css'
 import './shell.css'
 
 type View = 'today' | 'reflections' | 'settings'
 type Day = { green: string; red: string }
-type Records = Record<string, Day>
+type StoredDay = Day & { id: string }
+type Records = Record<string, StoredDay>
+type LegacyRecord = { entry_date: string; green_note: string; red_note: string }
 type Message = { tone: 'error' | 'success'; text: string } | null
 type Theme = 'light' | 'dark'
 type ReflectionFilter = 'all' | 'green' | 'red' | 'both'
@@ -56,6 +59,10 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(isSupabaseConfigured)
   const [sessionError, setSessionError] = useState<Message>(null)
   const [recoveringPassword, setRecoveringPassword] = useState(false)
+  const [privacyKey, setPrivacyKey] = useState<CryptoKey | null>(null)
+  const [legacyRecords, setLegacyRecords] = useState<LegacyRecord[] | null>(null)
+  const [migrationVersion, setMigrationVersion] = useState(0)
+  const [migratingLegacy, setMigratingLegacy] = useState(false)
   const [view, setView] = useState<View>('today')
   const [selected, setSelected] = useState(isoToday)
   const [records, setRecords] = useState<Records>({})
@@ -129,35 +136,62 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    setPrivacyKey(null)
+    setLegacyRecords(null)
+    setRecords({})
+    setDraft(emptyDay)
+  }, [session?.user.id])
+
+  useEffect(() => {
     const client = supabase
-    if (!session || !client) return
+    if (!session || !client || !privacyKey) return
     let active = true
 
     const loadRecords = async () => {
       setLoadingRecords(true)
       setStatus(null)
       const { data, error } = await client
-        .from('daily_records')
-        .select('entry_date, green_note, red_note')
+        .from('encrypted_daily_records')
+        .select('id, ciphertext, iv, crypto_version')
         .eq('user_id', session.user.id)
-        .order('entry_date', { ascending: false })
+        .order('created_at', { ascending: false })
 
       if (!active) return
       if (error) {
-        setStatus({ tone: 'error', text: 'Your records could not be loaded. Refresh and try again.' })
+        setStatus({ tone: 'error', text: 'Your encrypted records could not be loaded. Refresh and try again.' })
         setLoadingRecords(false)
         return
       }
 
-      const loaded = Object.fromEntries((data ?? []).map((record) => [record.entry_date, { green: record.green_note, red: record.red_note }]))
-      setRecords(loaded)
-      setDraft(loaded[selected] ?? emptyDay)
+      try {
+        const decrypted = await Promise.all((data ?? []).map(async (record) => {
+          if (record.crypto_version !== 1) throw new Error('Unsupported encrypted record.')
+          const value = await decryptRecord(privacyKey, { ciphertext: record.ciphertext, iv: record.iv }, session.user.id)
+          return [value.entry_date, { id: record.id, green: value.green_note, red: value.red_note }] as const
+        }))
+        if (!active) return
+        const loaded = Object.fromEntries(decrypted)
+        setRecords(loaded)
+        setDraft(loaded[selectedRef.current] ?? emptyDay)
+
+        const { data: legacyData, error: legacyError } = await client
+          .from('daily_records')
+          .select('entry_date, green_note, red_note')
+          .eq('user_id', session.user.id)
+          .order('entry_date', { ascending: false })
+        if (!active) return
+        if (legacyError) throw legacyError
+        setLegacyRecords(legacyData ?? [])
+      } catch {
+        if (!active) return
+        setStatus({ tone: 'error', text: 'Your encrypted records could not be opened with this Privacy Key.' })
+      }
       setLoadingRecords(false)
     }
 
     void Promise.resolve().then(loadRecords)
     return () => { active = false }
-  }, [selected, session])
+  }, [migrationVersion, privacyKey, session])
 
   useEffect(() => {
     if (!isDirty) return
@@ -200,7 +234,7 @@ export default function App() {
 
   const persistRecord = useCallback(async (date: string, value: Day, source: 'auto' | 'manual') => {
     const client = supabase
-    if (!client || !session || date !== isoToday()) return false
+    if (!client || !session || !privacyKey || date !== isoToday()) return false
     if (!isOnline) {
       setStatus({ tone: 'error', text: 'You’re offline. Changes will save when you reconnect.' })
       return false
@@ -215,17 +249,16 @@ export default function App() {
     setStatus(null)
 
     try {
-      const { data, error } = await client.from('daily_records').upsert({
-        user_id: session.user.id,
-        entry_date: date,
-        green_note: green,
-        red_note: red,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id,entry_date' }).select('entry_date, green_note, red_note').single()
+      const encrypted = await encryptRecord(privacyKey, { entry_date: date, green_note: green, red_note: red }, session.user.id)
+      const existingId = records[date]?.id
+      const query = existingId
+        ? client.from('encrypted_daily_records').update({ ciphertext: encrypted.ciphertext, iv: encrypted.iv, updated_at: new Date().toISOString() }).eq('id', existingId).eq('user_id', session.user.id)
+        : client.from('encrypted_daily_records').insert({ user_id: session.user.id, crypto_version: 1, ciphertext: encrypted.ciphertext, iv: encrypted.iv })
+      const { data, error } = await query.select('id').single()
 
       if (error || !data) throw error ?? new Error('No record was returned.')
-      const saved = { green: data.green_note, red: data.red_note }
-      setRecords((current) => ({ ...current, [data.entry_date]: saved }))
+      const saved = { id: data.id, green, red }
+      setRecords((current) => ({ ...current, [date]: saved }))
       if (selectedRef.current === date && draftRef.current.green === value.green && draftRef.current.red === value.red) setDraft(saved)
       failedAutoSaveRef.current = null
       setStatus({ tone: 'success', text: 'Saved' })
@@ -237,7 +270,7 @@ export default function App() {
     } finally {
       setSaving(false)
     }
-  }, [isOnline, session])
+  }, [isOnline, privacyKey, records, session])
 
   const save = useCallback(async () => {
     if (selected !== isoToday()) return
@@ -308,7 +341,7 @@ export default function App() {
 
     setConfirmingAction(true)
     setConfirmationError('')
-    const { error } = await client.from('daily_records').delete().eq('user_id', session.user.id).eq('entry_date', selected)
+    const { error } = await client.from('encrypted_daily_records').delete().eq('user_id', session.user.id).eq('id', removedRecord.id)
     setConfirmingAction(false)
 
     if (error) {
@@ -335,6 +368,27 @@ export default function App() {
     if (restored) {
       setRecentDeletion(null)
       setStatus({ tone: 'success', text: 'Record restored.' })
+    }
+  }
+
+  const migrateLegacyRecords = async () => {
+    const client = supabase
+    if (!client || !session || !privacyKey || !legacyRecords?.length) return 'Your existing notes could not be prepared for migration.'
+    setMigratingLegacy(true)
+    try {
+      const encryptedRows = await Promise.all(legacyRecords.map(async (record) => {
+        const encrypted = await encryptRecord(privacyKey, { entry_date: record.entry_date, green_note: record.green_note, red_note: record.red_note }, session.user.id)
+        return { user_id: session.user.id, crypto_version: 1, ciphertext: encrypted.ciphertext, iv: encrypted.iv }
+      }))
+      const { error } = await client.rpc('migrate_legacy_daily_records', { rows: encryptedRows.map(({ crypto_version, ciphertext, iv }) => ({ crypto_version, ciphertext, iv })) })
+      if (error) throw error
+      setLegacyRecords([])
+      setMigrationVersion((version) => version + 1)
+      return null
+    } catch {
+      return 'Migration could not be completed. Your original notes are still intact.'
+    } finally {
+      setMigratingLegacy(false)
     }
   }
 
@@ -383,6 +437,8 @@ export default function App() {
   if (checkingSession) return <MotionConfig reducedMotion="user"><OpeningRecord /></MotionConfig>
   if (!session) return <MotionConfig reducedMotion="user"><Auth initialMessage={sessionError} /></MotionConfig>
   if (recoveringPassword) return <MotionConfig reducedMotion="user"><UpdatePassword complete={() => setRecoveringPassword(false)} /></MotionConfig>
+  if (!privacyKey) return <MotionConfig reducedMotion="user"><PrivacyGate userId={session.user.id} onUnlock={setPrivacyKey} /></MotionConfig>
+  if (legacyRecords?.length) return <MotionConfig reducedMotion="user"><LegacyMigration count={legacyRecords.length} migrating={migratingLegacy} migrate={migrateLegacyRecords} /></MotionConfig>
 
   const nav: [View, string, typeof NotebookPen][] = [
     ['today', 'Today', NotebookPen],
@@ -390,7 +446,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
+  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} lockRecord={() => setPrivacyKey(null)} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -493,6 +549,81 @@ function UpdatePassword({ complete }: { complete: () => void }) {
   return <main className="auth"><motion.section {...presence} transition={motionTransition}><Brand /><h1>Choose a new password.</h1><p>Use at least six characters and keep it private.</p></motion.section><motion.form onSubmit={submit} {...dayPresence} transition={motionTransition}><h2>Update password</h2><label><span className="field-label"><KeyRound size={15} aria-hidden />New password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={6} required /></label><label><span className="field-label"><KeyRound size={15} aria-hidden />Confirm password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={6} required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={submitting}><KeyRound size={16} aria-hidden />{submitting ? 'Updating…' : 'Update password'}</button></motion.form></main>
 }
 
+function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: CryptoKey) => void }) {
+  const [mode, setMode] = useState<'checking' | 'create' | 'unlock' | 'error'>('checking')
+  const [profile, setProfile] = useState<{ verification_ciphertext: string; verification_iv: string } | null>(null)
+  const [generatedKey, setGeneratedKey] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [input, setInput] = useState('')
+  const [message, setMessage] = useState<Message>(null)
+  const [working, setWorking] = useState(false)
+
+  useEffect(() => {
+    const client = supabase
+    if (!client) return
+    let active = true
+    void (async () => {
+      try {
+        const { data, error } = await client.from('user_crypto_profiles').select('verification_ciphertext, verification_iv').eq('user_id', userId).maybeSingle()
+        if (!active) return
+        if (error) { setMode('error'); setMessage({ tone: 'error', text: 'Private storage is not ready yet. Apply the encrypted-storage migration, then try again.' }); return }
+        if (data) { setProfile(data); setMode('unlock'); return }
+        setGeneratedKey(createPrivacyKey())
+        setMode('create')
+      } catch {
+        if (active) { setMode('error'); setMessage({ tone: 'error', text: 'Private storage could not be reached. Check your connection and try again.' }) }
+      }
+    })()
+    return () => { active = false }
+  }, [userId])
+
+  const copyKey = async () => {
+    try { await navigator.clipboard.writeText(generatedKey); setMessage({ tone: 'success', text: 'Privacy Key copied. Save it somewhere only you control.' }) } catch { setMessage({ tone: 'error', text: 'Copy was unavailable. Select and save the key manually.' }) }
+  }
+
+  const createProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (confirmation.replace(/[\s·.]/gu, '') !== generatedKey) { setMessage({ tone: 'error', text: 'The Privacy Key does not match. Please copy it exactly.' }); return }
+    setWorking(true)
+    try {
+      const key = await importPrivacyKey(generatedKey)
+      const verifierPayload = await createVerifier(key, userId)
+      const { error } = await supabase!.from('user_crypto_profiles').insert({ user_id: userId, crypto_version: 1, verification_ciphertext: verifierPayload.ciphertext, verification_iv: verifierPayload.iv })
+      if (error) throw error
+      onUnlock(key)
+    } catch {
+      setMessage({ tone: 'error', text: 'We could not protect this record yet. Please try again.' })
+    } finally { setWorking(false) }
+  }
+
+  const unlock = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!profile) return
+    setWorking(true)
+    try {
+      const key = await importPrivacyKey(input)
+      if (!await verifyPrivacyKey(key, { ciphertext: profile.verification_ciphertext, iv: profile.verification_iv }, userId)) throw new Error('Wrong key')
+      onUnlock(key)
+    } catch {
+      setMessage({ tone: 'error', text: 'That Privacy Key does not unlock this record. Try again.' })
+    } finally { setWorking(false) }
+  }
+
+  const content = mode === 'checking' ? <><h1>Opening your private record.</h1><p>Checking how this record is protected.</p></> : mode === 'error' ? <><h1>Private storage needs one step.</h1><p>{message?.text}</p></> : mode === 'create' ? <><h1>Protect your record.</h1><p>Save this Privacy Key. GreenRed never stores it, and cannot recover it for you.</p></> : <><h1>Unlock your record.</h1><p>Enter the Privacy Key you saved when this record was created.</p></>
+
+  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><motion.div {...dayPresence} transition={motionTransition}>{content}</motion.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'checking' || mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}><p className="privacy-key" aria-label="Your Privacy Key">{formatPrivacyKey(generatedKey)}</p><button className="quiet-button" type="button" onClick={() => void copyKey()}><Copy size={16} aria-hidden />Copy Privacy Key</button><label><span>Type the Privacy Key to confirm you saved it</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" spellCheck="false" required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Protecting…' : 'I saved my Privacy Key'}</button></form> : <form onSubmit={(event) => void unlock(event)}><label><span>Privacy Key</span><input value={input} onChange={(event) => setInput(event.target.value)} autoComplete="off" spellCheck="false" required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Unlocking…' : 'Unlock record'}</button></form>}</section></div></main>
+}
+
+function LegacyMigration({ count, migrating, migrate }: { count: number; migrating: boolean; migrate: () => Promise<string | null> }) {
+  const [message, setMessage] = useState<Message>(null)
+  const startMigration = async () => {
+    setMessage(null)
+    const error = await migrate()
+    if (error) setMessage({ tone: 'error', text: error })
+  }
+  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><motion.div {...dayPresence} transition={motionTransition}><h1>Protect your earlier notes.</h1><p>{count} {count === 1 ? 'record is' : 'records are'} still stored in the original format. Encrypt them now to remove the readable copies.</p></motion.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel"><p>GreenRed will encrypt these notes in your browser, save the encrypted copies, then permanently remove the originals.</p><button className="primary" type="button" onClick={() => void startMigration()} disabled={migrating}><LockKeyhole size={16} aria-hidden />{migrating ? 'Encrypting notes…' : 'Encrypt and remove originals'}</button><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence></section></div></main>
+}
+
 function BrandMark() { return <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2A10 10 0 0 0 12 22V2Z" fill="#17683e" /><path d="M12 2A10 10 0 0 1 12 22V2Z" fill="#b9453f" /></svg> }
 function Brand() { return <div className="brand"><BrandMark />greenred</div> }
 
@@ -593,7 +724,7 @@ function Reflections({ selected, records }: { selected: string; records: Records
       </motion.div>
     </AnimatePresence>
   </> }
-function Settings({ email, theme, setTheme, records, requestLogout }: { email: string; theme: Theme; setTheme: (theme: Theme) => void; records: Records; requestLogout: () => void }) {
+function Settings({ email, theme, setTheme, records, lockRecord, requestLogout }: { email: string; theme: Theme; setTheme: (theme: Theme) => void; records: Records; lockRecord: () => void; requestLogout: () => void }) {
   const [passwordMessage, setPasswordMessage] = useState<Message>(null)
   const [exportMessage, setExportMessage] = useState<Message>(null)
   const [newPassword, setNewPassword] = useState('')
@@ -649,6 +780,10 @@ function Settings({ email, theme, setTheme, records, requestLogout }: { email: s
       <section className="settings-row appearance-setting">
         <div className="settings-row-title"><h2>{theme === 'dark' ? <Moon size={18} aria-hidden /> : <Sun size={18} aria-hidden />}Appearance</h2><p>Choose the view that is easiest on your eyes.</p></div>
         <div className="settings-row-content"><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div>
+      </section>
+      <section className="settings-row privacy-setting">
+        <div className="settings-row-title"><h2><ShieldCheck size={18} aria-hidden />Privacy</h2><p>Notes are encrypted in this browser before they are saved.</p></div>
+        <div className="settings-row-content"><small>Locking removes the Privacy Key from this browser session. You will need your saved key to open notes again.</small><button className="quiet-button" type="button" onClick={lockRecord}><LockKeyhole size={16} aria-hidden />Lock record</button></div>
       </section>
       <section className="settings-row settings-password">
         <div className="settings-row-title"><h2><KeyRound size={18} aria-hidden />Password</h2><p>Change it only when you need to.</p></div>
