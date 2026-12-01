@@ -398,10 +398,6 @@ html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-da
 .auth-entry .auth-entry-header p { display: none; }
 .auth-entry .auth-entry-frame { display: flex; justify-content: center; align-items: center; width: 100%; min-height: calc(100dvh - 85px); padding: 48px 24px; }
 .auth-entry .auth-story, .auth-entry .auth-entry-divider { display: none !important; }
-.privacy-gate .auth-entry-frame { flex-direction: column; gap: 24px; }
-.privacy-gate .auth-story { display: block !important; width: min(100%, 440px); }
-.privacy-gate .auth-story h1 { font-size: 28px !important; line-height: 1.15 !important; letter-spacing: -.03em !important; }
-.privacy-gate .auth-story p { margin: 10px 0 0 !important; font-size: 14px !important; }
 .auth-entry .auth-form, .auth-entry .privacy-panel { width: min(100%, 440px); justify-self: auto; align-self: auto; }
 .auth-entry .auth-fields { gap: 16px; }
 .auth-entry .auth-fields h2 { font-size: 28px; margin-bottom: 12px; }
