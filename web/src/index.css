@@ -255,6 +255,9 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .auth-entry .auth-fields input { min-height: 54px; border-color: #41464e; background: #1a1d21; color: #f1f3f5; font-size: 14px; }
 .auth-entry .auth-fields input::placeholder { color: #858d97; }
 .auth-entry .auth-fields input:focus { border-color: #74d598; background: #20242a; }
+.auth-entry .auth-fields input.recovery-code { font-size: 21px; font-weight: 800; letter-spacing: .28em; text-align: center; font-variant-numeric: tabular-nums; }
+.auth-entry .auth-fields input.recovery-code::placeholder { letter-spacing: .2em; }
+.auth-entry .recovery-code-help { max-width: 36ch; margin: -6px 0 0; color: #aeb5bd; font-size: 12px; line-height: 1.5; }
 .auth-entry .password-guidance { color: #aeb5bd; }
 .auth-entry .password-guidance li { color: #aeb5bd; }
 .auth-entry .password-guidance li svg { color: #747c86; }
