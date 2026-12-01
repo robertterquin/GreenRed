@@ -1,6 +1,3 @@
-import { generateMnemonic, mnemonicToSeedWebcrypto, validateMnemonic } from '@scure/bip39'
-import { wordlist } from '@scure/bip39/wordlists/english.js'
-
 export type EncryptedRecordPayload = {
   entry_date: string
   green_note: string
@@ -69,9 +66,21 @@ export const forgetRememberedKey = async (userId: string) => {
   })
 }
 
-export const createRecoveryPhrase = () => generateMnemonic(wordlist, 128)
+const loadRecoveryTools = async () => {
+  const [{ generateMnemonic, mnemonicToSeedWebcrypto, validateMnemonic }, { wordlist }] = await Promise.all([
+    import('@scure/bip39'),
+    import('@scure/bip39/wordlists/english.js'),
+  ])
+  return { generateMnemonic, mnemonicToSeedWebcrypto, validateMnemonic, wordlist }
+}
+
+export const createRecoveryPhrase = async () => {
+  const { generateMnemonic, wordlist } = await loadRecoveryTools()
+  return generateMnemonic(wordlist, 128)
+}
 
 export const importRecoveryPhrase = async (input: string) => {
+  const { mnemonicToSeedWebcrypto, validateMnemonic, wordlist } = await loadRecoveryTools()
   const phrase = input.trim().toLowerCase().replace(/\s+/gu, ' ')
   if (!validateMnemonic(phrase, wordlist)) throw new Error('That recovery phrase is not recognised.')
   const seed = await mnemonicToSeedWebcrypto(phrase)

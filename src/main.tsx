@@ -10,7 +10,11 @@ createRoot(document.getElementById('root')!).render(
 )
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker.register('/sw.js').catch(() => {
-    // Browser storage restrictions may prevent offline launch.
+  const register = () => window.setTimeout(() => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Browser storage restrictions may prevent offline launch.
+    })
   })
+  if (document.readyState === 'complete') register()
+  else window.addEventListener('load', register, { once: true })
 }

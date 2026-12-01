@@ -1,4 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
+import { GoTrueClient } from '@supabase/auth-js'
+import { PostgrestClient } from '@supabase/postgrest-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
@@ -21,8 +22,36 @@ export const supabaseConfigurationMessage = missingValues.length
     ? ''
     : 'VITE_SUPABASE_URL is not a valid URL.'
 
+const createGreenRedClient = (supabaseUrl: string, key: string) => {
+  const projectRef = new URL(supabaseUrl).hostname.split('.')[0]
+  const auth = new GoTrueClient({
+    url: `${supabaseUrl}/auth/v1`,
+    headers: { apikey: key },
+    storageKey: `sb-${projectRef}-auth-token`,
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  })
+
+  const database = new PostgrestClient(`${supabaseUrl}/rest/v1`, {
+    headers: { apikey: key },
+    schema: 'public',
+    wrapFetch: (request) => async (input, init) => {
+      const { data } = await auth.getSession()
+      const headers = new Headers(init?.headers)
+      headers.set('apikey', key)
+      headers.set('Authorization', `Bearer ${data.session?.access_token ?? key}`)
+      return request(input, { ...init, headers })
+    },
+  })
+
+  return {
+    auth,
+    from: database.from.bind(database),
+    rpc: database.rpc.bind(database),
+  }
+}
+
 export const supabase = isSupabaseConfigured && url && publishableKey
-  ? createClient(url, publishableKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    })
+  ? createGreenRedClient(url, publishableKey)
   : null

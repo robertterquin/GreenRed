@@ -181,6 +181,8 @@
 
 .reflection-list { border-top: 1px solid #c4cec5; }
 .reflection-day {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   gap: 14px;

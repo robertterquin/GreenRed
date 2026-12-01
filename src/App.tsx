@@ -1,9 +1,9 @@
 import { discardDraft, pendingDates, readDraft, writeDraft } from './lib/local-drafts'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { FormEvent, ReactNode } from 'react'
+import type { Session } from '@supabase/auth-js'
 import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, LoaderCircle, WifiOff, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LaptopMinimal, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
-import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
+import { AnimatePresence, LayoutGroup, LazyMotion, m, MotionConfig } from 'motion/react'
 import { isSupabaseConfigured, supabase, supabaseConfigurationMessage } from './lib/supabase'
 import { createRecoveryPhrase, createVerifier, decryptRecord, encryptRecord, forgetRememberedKey, importLegacyPrivacyKey, importRecoveryPhrase, loadRememberedKey, rememberKeyOnDevice, verifyPrivacyKey } from './lib/record-crypto'
 import { assessPassword, passwordMinimumLength, passwordPolicyMessage } from './lib/password-policy'
@@ -29,9 +29,14 @@ type PendingAction =
   | null
 
 const emptyDay: Day = { green: '', red: '' }
-const motionTransition = { duration: .18, ease: [0.16, 1, 0.3, 1] as const }
+const motionTransition = { duration: .12, ease: [0.16, 1, 0.3, 1] as const }
 const presence = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
 const dayPresence = { initial: { opacity: 0, y: 3 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } }
+const loadMotionFeatures = () => import('./motion-features').then(({ default: features }) => features)
+
+function MotionRoot({ children }: { children: ReactNode }) {
+  return <MotionConfig reducedMotion="user"><LazyMotion features={loadMotionFeatures} strict>{children}</LazyMotion></MotionConfig>
+}
 
 const isoToday = () => {
   const date = new Date()
@@ -88,11 +93,24 @@ export default function App() {
   const draftRef = useRef(draft)
   const selectedRef = useRef(selected)
   const failedAutoSaveRef = useRef<string | null>(null)
+  const sessionUserIdRef = useRef<string | null>(null)
   const savedDay = records[selected] ?? emptyDay
   const isDirty = draft.green !== savedDay.green || draft.red !== savedDay.red
   const canWriteSelectedDay = selected === isoToday()
   const hasWriteLock = privacyKey !== null && writerKey === privacyKey
   const userId = session?.user.id
+
+  const acceptSession = useCallback((nextSession: Session | null) => {
+    const nextUserId = nextSession?.user.id ?? null
+    if (sessionUserIdRef.current !== nextUserId) {
+      setPrivacyKey(null)
+      setLegacyRecords(null)
+      setRecords({})
+      setDraft(emptyDay)
+      sessionUserIdRef.current = nextUserId
+    }
+    setSession(nextSession)
+  }, [])
 
   useEffect(() => {
     if (!userId || !privacyKey) return
@@ -152,33 +170,26 @@ export default function App() {
 
       // getSession reads local browser storage. Validate the account with Auth so
       // an old token does not keep a deleted user inside the private-record flow.
-      if (!navigator.onLine) { setSession(data.session); return }
+      if (!navigator.onLine) { acceptSession(data.session); return }
       const { data: userData, error: userError } = await client.auth.getUser()
       if (userError || !userData.user) {
         await client.auth.signOut({ scope: 'local' })
         return
       }
-      setSession(data.session)
+      acceptSession(data.session)
     })()
       .catch(() => setSessionError({ tone: 'error', text: 'We could not restore your session. Please sign in again.' }))
       .finally(() => setCheckingSession(false))
 
     const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
       if (event === 'INITIAL_SESSION') return
-      setSession(nextSession)
+      acceptSession(nextSession)
       setSessionError(null)
       if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true)
     })
 
     return () => listener.subscription.unsubscribe()
-  }, [])
-
-  useEffect(() => {
-    setPrivacyKey(null)
-    setLegacyRecords(null)
-    setRecords({})
-    setDraft(emptyDay)
-  }, [session?.user.id])
+  }, [acceptSession])
 
   useEffect(() => {
     const client = supabase
@@ -208,11 +219,17 @@ export default function App() {
         return
       }
       setOfflineBaseMissing(false)
-      const { data, error } = await client
+      const recordsRequest = client
         .from('encrypted_daily_records')
         .select('id, ciphertext, iv, crypto_version')
         .eq('user_id', session.user.id)
         .order('created_at', { ascending: false })
+      const legacyRequest = client
+        .from('daily_records')
+        .select('entry_date, green_note, red_note')
+        .eq('user_id', session.user.id)
+        .order('entry_date', { ascending: false })
+      const { data, error } = await recordsRequest
 
       if (!active) return
       if (error) {
@@ -253,11 +270,7 @@ export default function App() {
           }
         } else setDraft(loaded[selectedRef.current] ?? emptyDay)
 
-        const { data: legacyData, error: legacyError } = await client
-          .from('daily_records')
-          .select('entry_date, green_note, red_note')
-          .eq('user_id', session.user.id)
-          .order('entry_date', { ascending: false })
+        const { data: legacyData, error: legacyError } = await legacyRequest
         if (!active) return
         if (legacyError) throw legacyError
         setLegacyRecords(legacyData ?? [])
@@ -536,12 +549,12 @@ export default function App() {
     setPendingAction(null)
   }
 
-  if (!isSupabaseConfigured) return <MotionConfig reducedMotion="user"><SetupRequired /></MotionConfig>
-  if (checkingSession) return <MotionConfig reducedMotion="user"><OpeningRecord /></MotionConfig>
-  if (!session) return <MotionConfig reducedMotion="user"><Auth initialMessage={sessionError} /></MotionConfig>
-  if (recoveringPassword) return <MotionConfig reducedMotion="user"><UpdatePassword email={session.user.email ?? ''} complete={() => setRecoveringPassword(false)} /></MotionConfig>
-  if (!privacyKey) return <MotionConfig reducedMotion="user"><PrivacyGate userId={session.user.id} onUnlock={setPrivacyKey} /></MotionConfig>
-  if (legacyRecords?.length) return <MotionConfig reducedMotion="user"><LegacyMigration count={legacyRecords.length} migrating={migratingLegacy} migrate={migrateLegacyRecords} /></MotionConfig>
+  if (!isSupabaseConfigured) return <MotionRoot><SetupRequired /></MotionRoot>
+  if (checkingSession) return <MotionRoot><OpeningRecord /></MotionRoot>
+  if (!session) return <MotionRoot><Auth initialMessage={sessionError} /></MotionRoot>
+  if (recoveringPassword) return <MotionRoot><UpdatePassword email={session.user.email ?? ''} complete={() => setRecoveringPassword(false)} /></MotionRoot>
+  if (!privacyKey) return <MotionRoot><PrivacyGate userId={session.user.id} onUnlock={setPrivacyKey} /></MotionRoot>
+  if (legacyRecords?.length) return <MotionRoot><LegacyMigration count={legacyRecords.length} migrating={migratingLegacy} migrate={migrateLegacyRecords} /></MotionRoot>
 
   const nav: [View, string, typeof NotebookPen][] = [
     ['today', 'Today', NotebookPen],
@@ -549,7 +562,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={hasWriteLock ? status : { tone: writerError ? 'error' : 'success', text: writerError ? 'This browser could not enable safe editing. Update your browser and try again.' : 'Your journal is open in another tab. Close that tab to write here.' }} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing || !hasWriteLock} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
+  return <MotionRoot><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <m.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main>{view === 'today' && <m.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={hasWriteLock ? status : { tone: writerError ? 'error' : 'success', text: writerError ? 'This browser could not enable safe editing. Update your browser and try again.' : 'Your journal is open in another tab. Close that tab to write here.' }} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing || !hasWriteLock} isOnline={isOnline} /></m.div>}{view === 'reflections' && <m.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></m.div>}{view === 'settings' && <m.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></m.div>}</main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionRoot>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -593,15 +606,15 @@ function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: 
     return () => { cancelAnimationFrame(frame); document.removeEventListener('keydown', handleKeyDown) }
   }, [cancel])
 
-  return <motion.div className="confirmation-backdrop" {...presence} transition={motionTransition}><motion.section className="confirmation-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-description" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 2 }} transition={motionTransition}><div className="confirmation-title"><AlertTriangle size={18} aria-hidden /><h2 id="confirmation-title">{title}</h2></div><p id="confirmation-description">{description}</p>{isLeaving && <p className="confirmation-detail"><b>{action.type === 'open-day' ? 'Opening' : 'Going to'}</b>{target}</p>}{error && <p className="confirmation-error" role="alert">{error}</p>}<div className="confirmation-actions"><button className="confirmation-safe" type="button" onClick={cancel} disabled={busy}>{safeLabel}</button><button className={isRemoval ? 'confirmation-danger' : 'confirmation-text'} type="button" onClick={confirm} disabled={busy}>{isRemoval && <Trash2 size={15} aria-hidden />}{busy ? 'Working…' : confirmLabel}</button></div>{isRemoval && <small>You can undo this briefly after it’s removed.</small>}</motion.section></motion.div>
+  return <m.div className="confirmation-backdrop" {...presence} transition={motionTransition}><m.section className="confirmation-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-description" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 2 }} transition={motionTransition}><div className="confirmation-title"><AlertTriangle size={18} aria-hidden /><h2 id="confirmation-title">{title}</h2></div><p id="confirmation-description">{description}</p>{isLeaving && <p className="confirmation-detail"><b>{action.type === 'open-day' ? 'Opening' : 'Going to'}</b>{target}</p>}{error && <p className="confirmation-error" role="alert">{error}</p>}<div className="confirmation-actions"><button className="confirmation-safe" type="button" onClick={cancel} disabled={busy}>{safeLabel}</button><button className={isRemoval ? 'confirmation-danger' : 'confirmation-text'} type="button" onClick={confirm} disabled={busy}>{isRemoval && <Trash2 size={15} aria-hidden />}{busy ? 'Working…' : confirmLabel}</button></div>{isRemoval && <small>You can undo this briefly after it’s removed.</small>}</m.section></m.div>
 }
 
 function UndoToast({ busy, undo }: { busy: boolean; undo: () => void }) {
-  return <motion.div className="undo-toast" role="status" {...dayPresence} transition={motionTransition}><div><b>Record removed.</b><span>Undo is available briefly.</span></div><button type="button" onClick={undo} disabled={busy}><Undo2 size={15} aria-hidden />{busy ? 'Restoring…' : 'Undo'}</button></motion.div>
+  return <m.div className="undo-toast" role="status" {...dayPresence} transition={motionTransition}><div><b>Record removed.</b><span>Undo is available briefly.</span></div><button type="button" onClick={undo} disabled={busy}><Undo2 size={15} aria-hidden />{busy ? 'Restoring…' : 'Undo'}</button></m.div>
 }
 
-function SetupRequired() { return <main className="auth"><motion.section {...presence} transition={motionTransition}><Brand /><h1>One private record.</h1><p>GreenRed is ready for its secure data connection.</p></motion.section><motion.section className="setup" {...dayPresence} transition={motionTransition}><h2>Connect Supabase</h2><p>{supabaseConfigurationMessage || 'Add the project URL and publishable key to .env.local, then restart the app.'}</p><p>Use <code>.env.example</code> as the safe template. The service-role key never belongs here.</p></motion.section></main> }
-function OpeningRecord() { return <main className="auth"><motion.section {...dayPresence} transition={motionTransition}><Brand /><h1>Opening your record.</h1><p>Checking your private session.</p></motion.section></main> }
+function SetupRequired() { return <main className="auth"><m.section {...presence} transition={motionTransition}><Brand /><h1>One private record.</h1><p>GreenRed is ready for its secure data connection.</p></m.section><m.section className="setup" {...dayPresence} transition={motionTransition}><h2>Connect Supabase</h2><p>{supabaseConfigurationMessage || 'Add the project URL and publishable key to .env.local, then restart the app.'}</p><p>Use <code>.env.example</code> as the safe template. The service-role key never belongs here.</p></m.section></main> }
+function OpeningRecord() { return <main className="auth"><m.section {...dayPresence} transition={motionTransition}><Brand /><h1>Opening your record.</h1><p>Checking your private session.</p></m.section></main> }
 
 function Auth({ initialMessage }: { initialMessage: Message }) {
   const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'reset'>('sign-in')
@@ -643,7 +656,7 @@ function Auth({ initialMessage }: { initialMessage: Message }) {
     : mode === 'sign-up'
       ? { title: 'Make room for the whole day.', description: 'Keep what felt good. Name what felt hard. Both belong here.' }
       : { title: 'Come back when you’re ready.', description: 'Choose a new password, then return to your private record.' }
-  return <main className="auth auth-entry"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><AnimatePresence mode="wait" initial={false}><motion.div key={mode} {...dayPresence} transition={motionTransition}><h1>{story.title}</h1><p>{story.description}</p><span className="auth-paired-rule" aria-hidden><i /><i /></span></motion.div></AnimatePresence></section><div className="auth-entry-divider" aria-hidden="true" /><form className="auth-form" onSubmit={submit}><AnimatePresence mode="wait" initial={false}><motion.div className="auth-fields" key={mode} {...presence} transition={motionTransition}><h2>{title}</h2><label><span className="field-label"><Mail size={15} aria-hidden />Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required /></label>{mode !== 'reset' && <><label><span className="field-label"><KeyRound size={15} aria-hidden />Password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={mode === 'sign-up' ? passwordMinimumLength : undefined} required /></label>{mode === 'sign-up' && <PasswordGuidance password={password} email={email} />}</>}{message && <motion.p className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}<button className="primary" disabled={submitting}>{mode === 'sign-in' ? <LogIn size={16} aria-hidden /> : mode === 'sign-up' ? <UserPlus size={16} aria-hidden /> : <Send size={16} aria-hidden />}{submitting ? 'Working…' : mode === 'sign-in' ? 'Sign in' : mode === 'sign-up' ? 'Create account' : 'Send reset link'}</button><div className={`auth-links${mode === 'sign-in' ? '' : ' auth-links-single'}`}>{mode === 'sign-in' && <button className="text-button" type="button" onClick={() => { setMode('reset'); setMessage(null) }}><KeyRound size={15} aria-hidden />Forgot password?</button>}<button className="text-button" type="button" onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setMessage(null) }}>{mode === 'sign-in' ? <UserPlus size={15} aria-hidden /> : <ArrowLeft size={15} aria-hidden />}{mode === 'sign-in' ? 'Create an account' : 'Back to sign in'}</button></div></motion.div></AnimatePresence></form></div></main>
+  return <main className="auth auth-entry"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><AnimatePresence mode="wait" initial={false}><m.div key={mode} {...dayPresence} transition={motionTransition}><h1>{story.title}</h1><p>{story.description}</p><span className="auth-paired-rule" aria-hidden><i /><i /></span></m.div></AnimatePresence></section><div className="auth-entry-divider" aria-hidden="true" /><form className="auth-form" onSubmit={submit}><AnimatePresence mode="wait" initial={false}><m.div className="auth-fields" key={mode} {...presence} transition={motionTransition}><h2>{title}</h2><label><span className="field-label"><Mail size={15} aria-hidden />Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required /></label>{mode !== 'reset' && <><label><span className="field-label"><KeyRound size={15} aria-hidden />Password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={mode === 'sign-up' ? passwordMinimumLength : undefined} required /></label>{mode === 'sign-up' && <PasswordGuidance password={password} email={email} />}</>}{message && <m.p className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</m.p>}<button className="primary" disabled={submitting}>{mode === 'sign-in' ? <LogIn size={16} aria-hidden /> : mode === 'sign-up' ? <UserPlus size={16} aria-hidden /> : <Send size={16} aria-hidden />}{submitting ? 'Working…' : mode === 'sign-in' ? 'Sign in' : mode === 'sign-up' ? 'Create account' : 'Send reset link'}</button><div className={`auth-links${mode === 'sign-in' ? '' : ' auth-links-single'}`}>{mode === 'sign-in' && <button className="text-button" type="button" onClick={() => { setMode('reset'); setMessage(null) }}><KeyRound size={15} aria-hidden />Forgot password?</button>}<button className="text-button" type="button" onClick={() => { setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in'); setMessage(null) }}>{mode === 'sign-in' ? <UserPlus size={15} aria-hidden /> : <ArrowLeft size={15} aria-hidden />}{mode === 'sign-in' ? 'Create an account' : 'Back to sign in'}</button></div></m.div></AnimatePresence></form></div></main>
 }
 
 function PasswordGuidance({ password, email, confirmation, hideIntro = false }: { password: string; email: string; confirmation?: string; hideIntro?: boolean }) {
@@ -669,7 +682,7 @@ function UpdatePassword({ email, complete }: { email: string; complete: () => vo
     setMessage({ tone: 'success', text: 'Password updated. Your account is secure.' })
     complete()
   }
-  return <main className="auth auth-entry password-update"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><motion.section className="auth-story" {...presence} transition={motionTransition}><h1>Choose a new password.</h1><p>Use a memorable phrase of at least {passwordMinimumLength} characters to keep your private record secure.</p><span className="auth-paired-rule" aria-hidden><i /><i /></span></motion.section><div className="auth-entry-divider" aria-hidden="true" /><motion.form className="auth-form" onSubmit={submit} {...dayPresence} transition={motionTransition}><div className="auth-fields"><h2>Update password</h2><label><span className="field-label"><KeyRound size={15} aria-hidden />New password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required autoFocus /></label><label><span className="field-label"><KeyRound size={15} aria-hidden />Confirm password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><PasswordGuidance password={password} email={email} confirmation={confirmation} hideIntro /><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={submitting}><KeyRound size={16} aria-hidden />{submitting ? 'Updating…' : 'Update password'}</button></div></motion.form></div></main>
+  return <main className="auth auth-entry password-update"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><m.section className="auth-story" {...presence} transition={motionTransition}><h1>Choose a new password.</h1><p>Use a memorable phrase of at least {passwordMinimumLength} characters to keep your private record secure.</p><span className="auth-paired-rule" aria-hidden><i /><i /></span></m.section><div className="auth-entry-divider" aria-hidden="true" /><m.form className="auth-form" onSubmit={submit} {...dayPresence} transition={motionTransition}><div className="auth-fields"><h2>Update password</h2><label><span className="field-label"><KeyRound size={15} aria-hidden />New password</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required autoFocus /></label><label><span className="field-label"><KeyRound size={15} aria-hidden />Confirm password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><PasswordGuidance password={password} email={email} confirmation={confirmation} hideIntro /><AnimatePresence mode="wait" initial={false}>{message && <m.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</m.p>}</AnimatePresence><button className="primary" disabled={submitting}><KeyRound size={16} aria-hidden />{submitting ? 'Updating…' : 'Update password'}</button></div></m.form></div></main>
 }
 
 function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: CryptoKey) => void }) {
@@ -701,7 +714,7 @@ function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: Cry
         const { data, error } = await client.from('user_crypto_profiles').select('crypto_version, verification_ciphertext, verification_iv').eq('user_id', userId).maybeSingle()
         if (!active) return
         if (error) { setMode('error'); setMessage({ tone: 'error', text: 'Private storage is not ready yet. Apply the encrypted-storage migration, then try again.' }); return }
-        if (!data) { setPhrase(createRecoveryPhrase()); setMode('create'); return }
+        if (!data) { setPhrase(await createRecoveryPhrase()); setMode('create'); return }
         const nextProfile = data as CryptoProfile
         setProfile(nextProfile)
         try {
@@ -752,13 +765,13 @@ function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: Cry
 
   const content = mode === 'checking' ? <><h1>Opening your private record.</h1><p>Checking whether this browser already knows your record.</p></> : mode === 'error' ? <><h1>Private storage needs one step.</h1><p>{message?.text}</p></> : mode === 'create' ? <><h1>Save your Recovery Phrase.</h1><p>Keep these 12 words somewhere safe so you can unlock your notes on another browser.</p></> : mode === 'legacy' ? <><h1>Welcome back.</h1><p>Enter your original Privacy Key once. This browser will remember it from now on.</p></> : <><h1>Unlock your notes.</h1><p>Enter your saved recovery phrase to unlock your encrypted notes in this browser.</p></>
 
-  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><motion.div {...dayPresence} transition={motionTransition}>{content}</motion.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'checking' || mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}>
+  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><m.div {...dayPresence} transition={motionTransition}>{content}</m.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'checking' || mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <m.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</m.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}>
           <div className="recovery-guidance" id="recovery-guidance">
             <h2>Keep a copy you can find later</h2>
             <p>Save all 12 words in order in a password manager or on paper kept somewhere safe.</p>
             <p>You’ll need them on a new browser, after clearing browser data, or after choosing “Forget this device”. Your account password handles sign-in separately.</p>
             <p>If you lose the phrase and access to every remembered browser, GreenRed cannot recover your notes.</p>
-          </div><ol className="recovery-phrase" aria-label="Your twelve-word Recovery Phrase">{phrase.split(' ').map((word, index) => <li key={index}>{word}</li>)}</ol><button className="quiet-button" type="button" onClick={() => void copyPhrase()}><Copy size={16} aria-hidden />Copy Recovery Phrase</button><label><span>Type the full Recovery Phrase to confirm it is saved</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} aria-describedby="recovery-guidance" autoComplete="off" autoCapitalize="none" spellCheck="false" required /></label><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Protecting…' : 'I saved my Recovery Phrase'}</button></form> : <form onSubmit={(event) => void unlock(event)}><label><span>{mode === 'legacy' ? 'Original Privacy Key' : 'Recovery Phrase'}</span><textarea value={input} onChange={(event) => setInput(event.target.value)} autoComplete="off" spellCheck="false" required /></label><small>{mode === 'legacy' ? 'This older key will be remembered by this browser after it opens your record.' : 'Use your saved 12-word phrase. You may also need it after clearing browser data or forgetting this device. A password reset restores sign-in, but your phrase unlocks your notes.'}</small><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Opening…' : 'Unlock notes'}</button></form>}</section></div></main>
+          </div><ol className="recovery-phrase" aria-label="Your twelve-word Recovery Phrase">{phrase.split(' ').map((word, index) => <li key={index}>{word}</li>)}</ol><button className="quiet-button" type="button" onClick={() => void copyPhrase()}><Copy size={16} aria-hidden />Copy Recovery Phrase</button><label><span>Type the full Recovery Phrase to confirm it is saved</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} aria-describedby="recovery-guidance" autoComplete="off" autoCapitalize="none" spellCheck="false" required /></label><AnimatePresence mode="wait" initial={false}>{message && <m.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</m.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Protecting…' : 'I saved my Recovery Phrase'}</button></form> : <form onSubmit={(event) => void unlock(event)}><label><span>{mode === 'legacy' ? 'Original Privacy Key' : 'Recovery Phrase'}</span><textarea value={input} onChange={(event) => setInput(event.target.value)} autoComplete="off" spellCheck="false" required /></label><small>{mode === 'legacy' ? 'This older key will be remembered by this browser after it opens your record.' : 'Use your saved 12-word phrase. You may also need it after clearing browser data or forgetting this device. A password reset restores sign-in, but your phrase unlocks your notes.'}</small><AnimatePresence mode="wait" initial={false}>{message && <m.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</m.p>}</AnimatePresence><button className="primary" disabled={working}><LockKeyhole size={16} aria-hidden />{working ? 'Opening…' : 'Unlock notes'}</button></form>}</section></div></main>
 }
 
 function LegacyMigration({ count, migrating, migrate }: { count: number; migrating: boolean; migrate: () => Promise<string | null> }) {
@@ -768,7 +781,7 @@ function LegacyMigration({ count, migrating, migrate }: { count: number; migrati
     const error = await migrate()
     if (error) setMessage({ tone: 'error', text: error })
   }
-  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><motion.div {...dayPresence} transition={motionTransition}><h1>Protect your earlier notes.</h1><p>{count} {count === 1 ? 'record is' : 'records are'} still stored in the original format. Encrypt them now to remove the readable copies.</p></motion.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel"><p>GreenRed will encrypt these notes in your browser, save the encrypted copies, then permanently remove the originals.</p><button className="primary" type="button" onClick={() => void startMigration()} disabled={migrating}><LockKeyhole size={16} aria-hidden />{migrating ? 'Encrypting notes…' : 'Encrypt and remove originals'}</button><AnimatePresence mode="wait" initial={false}>{message && <motion.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</motion.p>}</AnimatePresence></section></div></main>
+  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><m.div {...dayPresence} transition={motionTransition}><h1>Protect your earlier notes.</h1><p>{count} {count === 1 ? 'record is' : 'records are'} still stored in the original format. Encrypt them now to remove the readable copies.</p></m.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel"><p>GreenRed will encrypt these notes in your browser, save the encrypted copies, then permanently remove the originals.</p><button className="primary" type="button" onClick={() => void startMigration()} disabled={migrating}><LockKeyhole size={16} aria-hidden />{migrating ? 'Encrypting notes…' : 'Encrypt and remove originals'}</button><AnimatePresence mode="wait" initial={false}>{message && <m.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</m.p>}</AnimatePresence></section></div></main>
 }
 
 function BrandMark() { return <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2A10 10 0 0 0 12 22V2Z" fill="#17683e" /><path d="M12 2A10 10 0 0 1 12 22V2Z" fill="#b9453f" /></svg> }
@@ -801,11 +814,11 @@ function Today({ selected, draft, setDraft, save, saving, loading, status, isDir
     </header>
     <div className="split">
       <AnimatePresence mode="wait" initial={false}>
-        <motion.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
+        <m.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
           <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading || readOnly} /></label></article>
           <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading || readOnly} /></label></article>
           <div className="today-save"><span className="editor-status" role="status" aria-atomic="true">{StatusIcon && <StatusIcon size={16} aria-hidden />}{message}</span>{!readOnly && <button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty || !isOnline}><Save size={16} aria-hidden />{shouldRetrySave ? 'Try again' : 'Save now'}</button>}</div>
-        </motion.section>
+        </m.section>
       </AnimatePresence>
       <Summary key={selected.slice(0, 7)} selected={selected} records={records} selectDate={selectDate} />
     </div>
@@ -822,7 +835,7 @@ function Summary({ selected, records, selectDate }: { selected: string; records:
   const moveMonth = (offset: number) => setCursor(new Date(year, month - 1 + offset, 1))
 
   return <section className="summary" aria-label="Month calendar">
-    <div className="summary-heading"><button className="mini-month-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={14} /></button><AnimatePresence mode="wait" initial={false}><motion.h2 key={monthName} {...presence} transition={motionTransition}>{monthName}</motion.h2></AnimatePresence><button className="mini-month-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={14} /></button></div>
+    <div className="summary-heading"><button className="mini-month-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={14} /></button><AnimatePresence mode="wait" initial={false}><m.h2 key={monthName} {...presence} transition={motionTransition}>{monthName}</m.h2></AnimatePresence><button className="mini-month-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={14} /></button></div>
     <div className="calendar-weekdays" aria-hidden="true">{['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
     <LayoutGroup id="month-picker"><div className="minical">{Array.from({ length: firstWeekday }, (_, index) => <span className="calendar-blank" aria-hidden="true" key={`blank-${index}`} />)}{Array.from({ length: days }, (_, index) => {
       const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`
@@ -830,7 +843,7 @@ function Summary({ selected, records, selectDate }: { selected: string; records:
       const state = mark(day)
       const noteState = state === 'both' ? 'Green and red notes' : state === 'green' ? 'Green note' : state === 'red' ? 'Red note' : 'No notes'
       const isSelected = selected === date
-      return <motion.button type="button" className={`calendar-day ${state}`} onClick={() => selectDate(date)} aria-label={`${noteState}. Open ${label(date)}`} aria-pressed={isSelected} title={noteState} disabled={date > isoToday()} key={date}>{isSelected && <motion.span className="selected-day-marker" layoutId="selected-day" transition={motionTransition} />}<span className="date-number">{index + 1}</span></motion.button>
+      return <m.button type="button" className={`calendar-day ${state}`} onClick={() => selectDate(date)} aria-label={`${noteState}. Open ${label(date)}`} aria-pressed={isSelected} title={noteState} disabled={date > isoToday()} key={date}>{isSelected && <m.span className="selected-day-marker" layoutId="selected-day" transition={motionTransition} />}<span className="date-number">{index + 1}</span></m.button>
     })}</div></LayoutGroup>
     <div className="calendar-key" aria-label="Calendar key"><span><i className="calendar-key-swatch green" aria-hidden="true" />Green</span><span><i className="calendar-key-swatch red" aria-hidden="true" />Red</span><span><i className="calendar-key-swatch both" aria-hidden="true" />Both</span></div>
   </section>
@@ -890,11 +903,11 @@ function Reflections({ selected, records }: { selected: string; records: Records
   return <>
     <header className="calendar-header">
       <div><h1>{searchAll ? 'Search your notes.' : 'Read the month back.'}</h1><p>{searchAll ? 'All months, newest first.' : 'Your notes, in date order.'}</p></div>
-      {!searchAll && <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><AnimatePresence mode="wait" initial={false}><motion.strong key={monthName} {...presence} transition={motionTransition}>{monthName}</motion.strong></AnimatePresence><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>}
+      {!searchAll && <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><AnimatePresence mode="wait" initial={false}><m.strong key={monthName} {...presence} transition={motionTransition}>{monthName}</m.strong></AnimatePresence><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>}
     </header>
     {!searchAll && <section className="monthly-recap" aria-label={`${monthName} recap`}><div><h2>{entries.length ? `You left yourself notes on ${entries.length} ${entries.length === 1 ? 'day' : 'days'} this month.` : 'Nothing was written this month.'}</h2>{bothNoteDays > 0 && <p>{bothNoteDays === 1 ? 'One day held both green and red notes.' : `${bothNoteDays} days held both green and red notes.`}</p>}</div><p className="recap-prompt">{recapPrompt}</p></section>}
     <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
+      <m.div key={monthPrefix} className="reflection-index" {...presence} transition={motionTransition}>
         <section className="reflection-feed" aria-label="Notes">
           <label className="search-scope">
             <input type="checkbox" checked={searchAll} onChange={(event) => setSearchAll(event.target.checked)} />
@@ -907,10 +920,10 @@ function Reflections({ selected, records }: { selected: string; records: Records
           </div>}
           {matchingEntries.length ? <div className="reflection-list"><AnimatePresence initial={false} mode="popLayout">{matchingEntries.map(([date, entry], index) => {
             const formattedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', weekday: 'short', year: searchAll ? 'numeric' : undefined }).format(new Date(`${date}T12:00:00`))
-            return <motion.article layout className="reflection-day" key={date} {...dayPresence} exit={{ opacity: 0, y: -2 }} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time dateTime={date}>{formattedDate}</time><div className="reflection-day-content">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><ReflectionExcerpt key={`green-${searchAll}-${searchTerm}`} text={entry.green} query={searchTerm} enabled={searchAll} /></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><ReflectionExcerpt key={`red-${searchAll}-${searchTerm}`} text={entry.red} query={searchTerm} enabled={searchAll} /></p>}</div></motion.article>
-          })}</AnimatePresence></div> : <motion.p className="reflection-empty" {...presence} transition={motionTransition}>{searchEntries.length ? <>No notes match that yet.<br /><span>Try another word or return to all notes.</span></> : searchAll ? 'No saved notes yet.' : 'No notes this month.'}</motion.p>}
+            return <m.article layout className="reflection-day" key={date} {...dayPresence} exit={{ opacity: 0, y: -2 }} transition={{ ...motionTransition, delay: Math.min(index * .025, .15) }}><time dateTime={date}>{formattedDate}</time><div className="reflection-day-content">{entry.green && <p className="reflection-note tone-green"><b>GREEN</b><ReflectionExcerpt key={`green-${searchAll}-${searchTerm}`} text={entry.green} query={searchTerm} enabled={searchAll} /></p>}{entry.red && <p className="reflection-note tone-red"><b>RED</b><ReflectionExcerpt key={`red-${searchAll}-${searchTerm}`} text={entry.red} query={searchTerm} enabled={searchAll} /></p>}</div></m.article>
+          })}</AnimatePresence></div> : <m.p className="reflection-empty" {...presence} transition={motionTransition}>{searchEntries.length ? <>No notes match that yet.<br /><span>Try another word or return to all notes.</span></> : searchAll ? 'No saved notes yet.' : 'No notes this month.'}</m.p>}
         </section>
-      </motion.div>
+      </m.div>
     </AnimatePresence>
   </> }
 function Settings({ userId, privacyKey, email, theme, setTheme, records, forgetDevice, requestLogout }: { userId: string; privacyKey: CryptoKey; email: string; theme: Theme; setTheme: (theme: Theme) => void; records: Records; forgetDevice: () => void; requestLogout: () => void }) {
@@ -1019,13 +1032,13 @@ function Settings({ userId, privacyKey, email, theme, setTheme, records, forgetD
       <section className="settings-row settings-password">
         <div className="settings-row-title"><h2><KeyRound size={18} aria-hidden />Password</h2><p>Change it only when you need to.</p></div>
         <div className="settings-row-content">
-          <AnimatePresence mode="wait" initial={false}>{editingPassword ? <motion.form key="password-form" className="settings-password-form" onSubmit={(event) => void updatePassword(event)} {...dayPresence} transition={motionTransition}><label><span>New password</span><input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><PasswordGuidance password={newPassword} email={email} confirmation={confirmation} /><label><span>Confirm new password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><div className="password-actions"><button className="primary" disabled={updatingPassword}><KeyRound size={16} aria-hidden />{updatingPassword ? 'Updating…' : 'Update password'}</button><button className="quiet-button" type="button" onClick={cancelPasswordChange} disabled={updatingPassword}>Cancel</button></div></motion.form> : <motion.div key="password-action" {...presence} transition={motionTransition}><button className="quiet-button" type="button" onClick={() => { setPasswordMessage(null); setEditingPassword(true) }}><KeyRound size={16} aria-hidden />Change password</button></motion.div>}</AnimatePresence>
-          <AnimatePresence mode="wait" initial={false}>{passwordMessage && <motion.p key={passwordMessage.text} className={`status-message settings-message ${passwordMessage.tone}`} {...presence} transition={motionTransition} role={passwordMessage.tone === 'error' ? 'alert' : 'status'}>{passwordMessage.text}</motion.p>}</AnimatePresence>
+          <AnimatePresence mode="wait" initial={false}>{editingPassword ? <m.form key="password-form" className="settings-password-form" onSubmit={(event) => void updatePassword(event)} {...dayPresence} transition={motionTransition}><label><span>New password</span><input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><PasswordGuidance password={newPassword} email={email} confirmation={confirmation} /><label><span>Confirm new password</span><input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={passwordMinimumLength} required /></label><div className="password-actions"><button className="primary" disabled={updatingPassword}><KeyRound size={16} aria-hidden />{updatingPassword ? 'Updating…' : 'Update password'}</button><button className="quiet-button" type="button" onClick={cancelPasswordChange} disabled={updatingPassword}>Cancel</button></div></m.form> : <m.div key="password-action" {...presence} transition={motionTransition}><button className="quiet-button" type="button" onClick={() => { setPasswordMessage(null); setEditingPassword(true) }}><KeyRound size={16} aria-hidden />Change password</button></m.div>}</AnimatePresence>
+          <AnimatePresence mode="wait" initial={false}>{passwordMessage && <m.p key={passwordMessage.text} className={`status-message settings-message ${passwordMessage.tone}`} {...presence} transition={motionTransition} role={passwordMessage.tone === 'error' ? 'alert' : 'status'}>{passwordMessage.text}</m.p>}</AnimatePresence>
         </div>
       </section>
       <section className="settings-row settings-export">
         <div className="settings-row-title"><h2><Download size={18} aria-hidden />Your data</h2><p>Keep a private copy of every note you have saved.</p></div>
-        <div className="settings-row-content"><div className="export-actions" aria-label="Download your notes"><button className="quiet-button" type="button" onClick={() => downloadRecords('csv')} disabled={!hasRecords}><FileSpreadsheet size={16} aria-hidden />Download CSV</button><button className="quiet-button" type="button" onClick={() => downloadRecords('json')} disabled={!hasRecords}><FileJson size={16} aria-hidden />Download JSON</button></div><small className="export-note"><ShieldCheck size={15} aria-hidden />Your export is assembled in this browser.</small><AnimatePresence mode="wait" initial={false}>{exportMessage && <motion.p key={exportMessage.text} className={`status-message settings-message ${exportMessage.tone}`} {...presence} transition={motionTransition} role={exportMessage.tone === 'error' ? 'alert' : 'status'}>{exportMessage.text}</motion.p>}</AnimatePresence></div>
+        <div className="settings-row-content"><div className="export-actions" aria-label="Download your notes"><button className="quiet-button" type="button" onClick={() => downloadRecords('csv')} disabled={!hasRecords}><FileSpreadsheet size={16} aria-hidden />Download CSV</button><button className="quiet-button" type="button" onClick={() => downloadRecords('json')} disabled={!hasRecords}><FileJson size={16} aria-hidden />Download JSON</button></div><small className="export-note"><ShieldCheck size={15} aria-hidden />Your export is assembled in this browser.</small><AnimatePresence mode="wait" initial={false}>{exportMessage && <m.p key={exportMessage.text} className={`status-message settings-message ${exportMessage.tone}`} {...presence} transition={motionTransition} role={exportMessage.tone === 'error' ? 'alert' : 'status'}>{exportMessage.text}</m.p>}</AnimatePresence></div>
       </section>
       <section className="settings-row sign-out-setting">
         <div className="settings-row-title"><h2><LogOut size={18} aria-hidden />Session</h2><p>Sign out of this device. Your saved notes will remain in your account.</p></div>

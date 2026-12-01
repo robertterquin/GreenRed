@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@scure/bip39": "^2.4.0",
-    "@supabase/supabase-js": "2.119.2",
+    "@supabase/auth-js": "2.119.2",
+    "@supabase/postgrest-js": "2.119.2",
     "lucide-react": "^1.84.0",
     "motion": "^14.14.0",
     "react": "^19.3.1",
