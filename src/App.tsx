@@ -1,3 +1,4 @@
+import { discardDraft, pendingDates, readDraft, writeDraft } from './lib/local-drafts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
@@ -72,6 +73,7 @@ export default function App() {
   const [draft, setDraft] = useState<Day>(emptyDay)
   const [status, setStatus] = useState<Message>(null)
   const [loadingRecords, setLoadingRecords] = useState(false)
+  const [offlineBaseMissing, setOfflineBaseMissing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
   const [recentDeletion, setRecentDeletion] = useState<RecentDeletion | null>(null)
@@ -79,6 +81,8 @@ export default function App() {
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
   const [confirmingAction, setConfirmingAction] = useState(false)
   const [confirmationError, setConfirmationError] = useState('')
+  const localWrite = useRef(Promise.resolve(false))
+  const remoteReady = useRef(false)
   const draftRef = useRef(draft)
   const selectedRef = useRef(selected)
   const failedAutoSaveRef = useRef<string | null>(null)
@@ -126,6 +130,7 @@ export default function App() {
 
       // getSession reads local browser storage. Validate the account with Auth so
       // an old token does not keep a deleted user inside the private-record flow.
+      if (!navigator.onLine) { setSession(data.session); return }
       const { data: userData, error: userError } = await client.auth.getUser()
       if (userError || !userData.user) {
         await client.auth.signOut({ scope: 'local' })
@@ -161,6 +166,26 @@ export default function App() {
     const loadRecords = async () => {
       setLoadingRecords(true)
       setStatus(null)
+      const hadRemoteBase = remoteReady.current
+      remoteReady.current = false
+      await localWrite.current
+      const user = session.user.id
+      const date = selectedRef.current
+      const pending = await readDraft(user, date, privacyKey)
+      if (!active) return
+      if (pending) {
+        setDraft({ green: pending.green, red: pending.red })
+        setStatus({ tone: 'success', text: 'Saved on this device' })
+      }
+      if (!isOnline) {
+        if (!pending && !hadRemoteBase) {
+          setOfflineBaseMissing(true)
+          setStatus({ tone: 'error', text: 'Connect once to load your notes before writing.' })
+        }
+        setLoadingRecords(false)
+        return
+      }
+      setOfflineBaseMissing(false)
       const { data, error } = await client
         .from('encrypted_daily_records')
         .select('id, ciphertext, iv, crypto_version')
@@ -182,8 +207,29 @@ export default function App() {
         }))
         if (!active) return
         const loaded = Object.fromEntries(decrypted)
+        // Replay earlier days too, including drafts left pending across midnight.
+        for (const day of pendingDates(user)) {
+          if (day === isoToday()) continue
+          const local = await readDraft(user, day, privacyKey)
+          if (!active) return
+          if (!local) continue
+          if (!local.green.trim() && !local.red.trim()) continue
+          const id = loaded[day]?.id ?? local.id
+          const encrypted = await encryptRecord(privacyKey, {entry_date: day, green_note: local.green, red_note: local.red}, user)
+          const result = await client.from('encrypted_daily_records').upsert({ id, user_id: user, crypto_version: 1, ...encrypted })
+          if (result.error) throw result.error
+          local.acknowledge()
+          loaded[day] = { id, green: local.green, red: local.red }
+        }
+        if (!active) return
+        remoteReady.current = true
         setRecords(loaded)
-        setDraft(loaded[selectedRef.current] ?? emptyDay)
+        if (pending && date === isoToday()) {
+          if (pending.green === loaded[date]?.green && pending.red === loaded[date]?.red) {
+            pending.acknowledge()
+            setStatus(null)
+          }
+        } else setDraft(loaded[selectedRef.current] ?? emptyDay)
 
         const { data: legacyData, error: legacyError } = await client
           .from('daily_records')
@@ -200,19 +246,19 @@ export default function App() {
       setLoadingRecords(false)
     }
 
-    void Promise.resolve().then(loadRecords)
+    void Promise.resolve().then(loadRecords).catch(() => { if (active) { setLoadingRecords(false); setStatus({ tone: 'error', text: 'Could not restore drafts. Reopen the journal to retry.' }) } })
     return () => { active = false }
-  }, [migrationVersion, privacyKey, session])
+  }, [migrationVersion, privacyKey, session, isOnline])
 
   useEffect(() => {
-    if (!isDirty) return
+    if (!isDirty || status?.text === 'Saved on this device') return
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', warnBeforeLeaving)
     return () => window.removeEventListener('beforeunload', warnBeforeLeaving)
-  }, [isDirty])
+  }, [isDirty, status])
 
   const selectDate = (date: string) => {
     if (date > isoToday()) return
@@ -239,6 +285,18 @@ export default function App() {
 
   const updateDraft = (nextDraft: Day) => {
     failedAutoSaveRef.current = null
+    if (!session || !privacyKey) return
+    draftRef.current = nextDraft
+    const date = selected
+    localWrite.current = writeDraft(session.user.id, date, privacyKey, nextDraft.green, nextDraft.red)
+      .then(written => {
+        if (written && draftRef.current === nextDraft && selectedRef.current === date)
+          setStatus({ tone: 'success', text: 'Saved on this device' })
+        return written
+      }).catch(() => {
+        if (draftRef.current === nextDraft) setStatus({ tone: 'error', text: 'Device storage unavailable' })
+        return false
+      })
     setDraft(nextDraft)
     setStatus(null)
   }
@@ -246,7 +304,7 @@ export default function App() {
   const persistRecord = useCallback(async (date: string, value: Day, source: 'auto' | 'manual') => {
     const client = supabase
     if (!client || !session || !privacyKey || date !== isoToday()) return false
-    if (!isOnline) {
+    if (!remoteReady.current || !isOnline) {
       // Connectivity is shown directly from isOnline and the current draft.
       return false
     }
@@ -261,13 +319,15 @@ export default function App() {
 
     try {
       const encrypted = await encryptRecord(privacyKey, { entry_date: date, green_note: green, red_note: red }, session.user.id)
-      const existingId = records[date]?.id
-      const query = existingId
-        ? client.from('encrypted_daily_records').update({ ciphertext: encrypted.ciphertext, iv: encrypted.iv, updated_at: new Date().toISOString() }).eq('id', existingId).eq('user_id', session.user.id)
-        : client.from('encrypted_daily_records').insert({ user_id: session.user.id, crypto_version: 1, ciphertext: encrypted.ciphertext, iv: encrypted.iv })
-      const { data, error } = await query.select('id').single()
+      await localWrite.current
+      const pending = await readDraft(session.user.id, date, privacyKey)
+      const id = records[date]?.id ?? pending?.id ?? crypto.randomUUID()
+      const { data, error } = await client.from('encrypted_daily_records')
+        .upsert({ id, user_id: session.user.id, crypto_version: 1, ...encrypted, updated_at: new Date().toISOString() })
+        .select('id').single()
 
       if (error || !data) throw error ?? new Error('No record was returned.')
+      if (pending?.green === value.green && pending.red === value.red) pending.acknowledge()
       const saved = { id: data.id, green, red }
       setRecords((current) => ({ ...current, [date]: saved }))
       if (selectedRef.current === date && draftRef.current.green === value.green && draftRef.current.red === value.red) setDraft(saved)
@@ -332,16 +392,6 @@ export default function App() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [isDirty, loadingRecords, pendingAction, save, saving, selected, view])
 
-  useEffect(() => {
-    const confirmClosing = (event: BeforeUnloadEvent) => {
-      if (!isDirty || selected !== isoToday()) return
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', confirmClosing)
-    return () => window.removeEventListener('beforeunload', confirmClosing)
-  }, [isDirty, selected])
-
   const removeRecord = async () => {
     const client = supabase
     if (!client || !session || selected !== isoToday()) return
@@ -367,6 +417,7 @@ export default function App() {
       delete next[selected]
       return next
     })
+    discardDraft(session.user.id, selected)
     setDraft(emptyDay)
     setRecentDeletion({ date: selected, record: removedRecord })
     setStatus({ tone: 'success', text: 'Record removed. Undo is available for 10 seconds.' })
@@ -414,6 +465,7 @@ export default function App() {
   const confirmPendingAction = async () => {
     if (!pendingAction) return
 
+    if (session && (pendingAction.type === 'open-day' || pendingAction.type === 'leave-today')) discardDraft(session.user.id, selected)
     if (pendingAction.type === 'open-day') {
       setSelected(pendingAction.date)
       setDraft(records[pendingAction.date] ?? emptyDay)
@@ -471,7 +523,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
+  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -610,6 +662,11 @@ function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: Cry
     let active = true
     void (async () => {
       try {
+        if (!navigator.onLine) {
+          const remembered = await loadRememberedKey(userId)
+          if (!active) return
+          if (remembered) { onUnlock(remembered); return }
+        }
         const { data, error } = await client.from('user_crypto_profiles').select('crypto_version, verification_ciphertext, verification_iv').eq('user_id', userId).maybeSingle()
         if (!active) return
         if (error) { setMode('error'); setMessage({ tone: 'error', text: 'Private storage is not ready yet. Apply the encrypted-storage migration, then try again.' }); return }
@@ -697,8 +754,8 @@ function Today({ selected, draft, setDraft, save, saving, loading, status, isDir
   else if (saving) message = 'Saving…'
   else if (!message && readOnly) message = isPastDay ? 'Past days stay as they were written.' : 'This day opens when it arrives.'
   else if (!message && isDirty) message = clearingRecord ? 'Save to remove this record.' : 'Changes pending'
-  else if (!message && records[selected]) message = 'Saved'
-  const StatusIcon = !isOnline ? WifiOff : saving ? LoaderCircle : status?.tone === 'error' ? AlertTriangle : message === 'Saved' ? CircleCheck : null
+  else if (!message && records[selected]) message = 'Synced'
+  const StatusIcon = !isOnline ? WifiOff : saving ? LoaderCircle : status?.tone === 'error' ? AlertTriangle : message === 'Synced' ? CircleCheck : null
 
   return <>
     <header className="today-header" ref={headerRef}>
