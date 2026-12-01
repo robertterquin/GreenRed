@@ -255,14 +255,14 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .auth-entry .auth-fields input { min-height: 54px; border-color: #41464e; background: #1a1d21; color: #f1f3f5; font-size: 14px; }
 .auth-entry .auth-fields input::placeholder { color: #858d97; }
 .auth-entry .auth-fields input:focus { border-color: #74d598; background: #20242a; }
-.auth-entry .auth-fields input.recovery-code { font-size: 21px; font-weight: 800; letter-spacing: .28em; text-align: center; font-variant-numeric: tabular-nums; }
-.auth-entry .auth-fields input.recovery-code::placeholder { letter-spacing: .2em; }
-.auth-entry .recovery-code-help { max-width: 36ch; margin: -6px 0 0; color: #aeb5bd; font-size: 12px; line-height: 1.5; }
 .auth-entry .password-guidance { color: #aeb5bd; }
 .auth-entry .password-guidance li { color: #aeb5bd; }
 .auth-entry .password-guidance li svg { color: #747c86; }
 .auth-entry .password-guidance li.met { color: #b7e6c8; }
 .auth-entry .password-guidance li.met svg { color: #74d598; }
+.password-update .auth-entry-frame { min-height: min(610px, calc(100dvh - 103px)); }
+.password-update .auth-fields { gap: 20px; }
+.password-update .password-guidance { gap: 7px; margin: 0; padding-top: 2px; }
 .auth-entry .auth-fields .primary { width: 100%; min-height: 54px; background: #f1f3f5; color: #15171a; font-size: 14px; }
 .auth-entry .auth-fields .primary:not(:disabled):hover { background: #dfe3e8; }
 .auth-entry .auth-links { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: 2px; }
