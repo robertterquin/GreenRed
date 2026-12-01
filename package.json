@@ -1,13 +1,29 @@
 {
   "name": "greenred",
   "private": true,
-  "workspaces": [
-    "web"
-  ],
+  "version": "0.0.0",
+  "type": "module",
   "scripts": {
-    "dev": "npm run dev --workspace=web",
-    "build": "npm run build --workspace=web",
-    "lint": "npm run lint --workspace=web",
-    "preview": "npm run preview --workspace=web"
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@scure/bip39": "^2.4.0",
+    "@supabase/supabase-js": "2.119.2",
+    "lucide-react": "^1.84.0",
+    "motion": "^14.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
   }
 }

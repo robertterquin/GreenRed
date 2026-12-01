@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Create `web/.env.local` from [web/.env.example](web/.env.example) and add your Supabase project URL and publishable key. These values are browser-visible configuration; never add a Supabase service-role key to the app.
+Create `.env.local` from [.env.example](.env.example) and add your Supabase project URL and publishable key. These values are browser-visible configuration; never add a Supabase service-role key to the app.
 
 ## Private-record encryption
 
@@ -23,7 +23,7 @@ Run the migrations before deploying the encrypted-record release. Existing plain
 
 ## Deployments
 
-The Vercel project is `greenred`, with `web` as its root directory. It requires these Config environment variables in Development, Preview, and Production:
+The Vercel project is `greenred`, with the repository root as its root directory. It requires these Config environment variables in Development, Preview, and Production:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
