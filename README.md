@@ -34,3 +34,16 @@ Before relying on password-reset emails in production, set **Supabase Dashboard 
 - Redirect URLs: `https://greenred.vercel.app/**`, `http://localhost:5173/**`, and `https://*-robertterquin.vercel.app/**`
 
 Supabase recommends an exact Site URL for production, with a wildcard only for preview deployments. See its [redirect URL guidance](https://supabase.com/docs/guides/auth/redirect-urls).
+
+## Browser regression tests
+
+```bash
+npx playwright install chromium webkit
+npm test
+```
+
+To use an installed Google Chrome instead of bundled Chromium, run `PW_CHANNEL=chrome npm test`.
+
+The suite runs the built app in Chromium and WebKit with disposable test identities and an isolated local API. It exercises real Web Crypto, IndexedDB, offline service-worker reopening, save/retry, discard, delete/undo, recovery, sign-in/reset callbacks, search, exports, keyboard dialogs, and layouts from 320 to 1440 pixels. The test build uses dummy credentials and writes to `dist-test`; it cannot access production notes. Failed runs retain Playwright traces under `test-results`.
+
+These are browser integration tests, not proof of production email delivery, cross-user RLS, or behavior on physical phones. One tab per browser can write at a time; the waiting tab reloads notes when it gains the writing lock. Concurrent writes from separate devices still require server-side conflict handling and a separate integration test.

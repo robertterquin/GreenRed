@@ -165,3 +165,8 @@ vite.config.ts.timestamp-*
 /.impeccable/config.local.json
 /work/
 .vercel
+
+# Browser test artifacts
+/test-results/
+/playwright-report/
+/dist-test/

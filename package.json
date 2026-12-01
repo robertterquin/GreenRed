@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "postbuild": "node scripts/build-offline.mjs"
+    "postbuild": "node scripts/build-offline.mjs",
+    "test": "playwright test"
   },
   "dependencies": {
     "@scure/bip39": "^2.4.0",
@@ -19,6 +20,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

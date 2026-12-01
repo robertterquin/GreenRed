@@ -1,9 +1,10 @@
 // Cache only the files needed to reopen the journal. Account requests stay network-only.
 import { readdir, writeFile } from 'node:fs/promises'
-const assets = (await readdir('dist/assets')).map(name => '/assets/' + name)
+const output = process.env.GREENRED_QA === '1' ? 'dist-test' : 'dist'
+const assets = (await readdir(`${output}/assets`)).map(name => '/assets/' + name)
 const files = ['/index.html', '/greenred-mark.svg', ...assets,
-  ...(await readdir('dist/fonts')).map(name => '/fonts/' + name)]
-await writeFile('dist/sw.js', `
+  ...(await readdir(`${output}/fonts`)).map(name => '/fonts/' + name)]
+await writeFile(`${output}/sw.js`, `
 const files = ${JSON.stringify(files)}
 const cacheName = 'greenred-shell-' + ${JSON.stringify(assets.join(','))}
 self.addEventListener('install', event => {

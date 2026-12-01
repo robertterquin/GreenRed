@@ -64,6 +64,8 @@ export default function App() {
   const [sessionError, setSessionError] = useState<Message>(null)
   const [recoveringPassword, setRecoveringPassword] = useState(false)
   const [privacyKey, setPrivacyKey] = useState<CryptoKey | null>(null)
+  const [writerKey, setWriterKey] = useState<CryptoKey | null>(null)
+  const [writerError, setWriterError] = useState(false)
   const [legacyRecords, setLegacyRecords] = useState<LegacyRecord[] | null>(null)
   const [migrationVersion, setMigrationVersion] = useState(0)
   const [migratingLegacy, setMigratingLegacy] = useState(false)
@@ -89,6 +91,26 @@ export default function App() {
   const savedDay = records[selected] ?? emptyDay
   const isDirty = draft.green !== savedDay.green || draft.red !== savedDay.red
   const canWriteSelectedDay = selected === isoToday()
+  const hasWriteLock = privacyKey !== null && writerKey === privacyKey
+  const userId = session?.user.id
+
+  useEffect(() => {
+    if (!userId || !privacyKey) return
+    const controller = new AbortController()
+    let release: (() => void) | undefined
+    const acquire = async () => {
+      if (!navigator.locks) throw new Error('Browser locks unavailable')
+      await navigator.locks.request(`greenred:writer:${userId}`, { signal: controller.signal }, async () => {
+        if (controller.signal.aborted) return
+        setLoadingRecords(true)
+        setWriterError(false)
+        setWriterKey(privacyKey)
+        await new Promise<void>(resolve => { release = resolve })
+      })
+    }
+    void acquire().catch(() => { if (!controller.signal.aborted) setWriterError(true) })
+    return () => { controller.abort(); release?.() }
+  }, [privacyKey, userId])
 
   useEffect(() => { draftRef.current = draft }, [draft])
   useEffect(() => { selectedRef.current = selected }, [selected])
@@ -208,7 +230,7 @@ export default function App() {
         if (!active) return
         const loaded = Object.fromEntries(decrypted)
         // Replay earlier days too, including drafts left pending across midnight.
-        for (const day of pendingDates(user)) {
+        for (const day of hasWriteLock ? pendingDates(user) : []) {
           if (day === isoToday()) continue
           const local = await readDraft(user, day, privacyKey)
           if (!active) return
@@ -248,7 +270,7 @@ export default function App() {
 
     void Promise.resolve().then(loadRecords).catch(() => { if (active) { setLoadingRecords(false); setStatus({ tone: 'error', text: 'Could not restore drafts. Reopen the journal to retry.' }) } })
     return () => { active = false }
-  }, [migrationVersion, privacyKey, session, isOnline])
+  }, [migrationVersion, privacyKey, session, isOnline, hasWriteLock])
 
   useEffect(() => {
     if (!isDirty || status?.text === 'Saved on this device') return
@@ -285,7 +307,8 @@ export default function App() {
 
   const updateDraft = (nextDraft: Day) => {
     failedAutoSaveRef.current = null
-    if (!session || !privacyKey) return
+    if (!session || !privacyKey || !hasWriteLock) return
+    setRecentDeletion(null)
     draftRef.current = nextDraft
     const date = selected
     localWrite.current = writeDraft(session.user.id, date, privacyKey, nextDraft.green, nextDraft.red)
@@ -303,7 +326,7 @@ export default function App() {
 
   const persistRecord = useCallback(async (date: string, value: Day, source: 'auto' | 'manual') => {
     const client = supabase
-    if (!client || !session || !privacyKey || date !== isoToday()) return false
+    if (!client || !session || !privacyKey || !hasWriteLock || date !== isoToday()) return false
     if (!remoteReady.current || !isOnline) {
       // Connectivity is shown directly from isOnline and the current draft.
       return false
@@ -343,7 +366,7 @@ export default function App() {
     } finally {
       setSaving(false)
     }
-  }, [isOnline, privacyKey, records, session])
+  }, [hasWriteLock, isOnline, privacyKey, records, session])
 
   const save = useCallback(async () => {
     if (selected !== isoToday()) return
@@ -364,7 +387,7 @@ export default function App() {
   }, [draft, persistRecord, records, selected])
 
   useEffect(() => {
-    if (selected !== isoToday() || !isOnline || !isDirty || loadingRecords || saving) return
+    if (selected !== isoToday() || !isOnline || !isDirty || loadingRecords || saving || pendingAction) return
     if (!draft.green.trim() && !draft.red.trim()) return
 
     const draftKey = `${selected}\u0000${draft.green}\u0000${draft.red}`
@@ -372,7 +395,7 @@ export default function App() {
 
     const timer = window.setTimeout(() => { void persistRecord(selected, draft, 'auto') }, 900)
     return () => window.clearTimeout(timer)
-  }, [draft, isDirty, isOnline, loadingRecords, persistRecord, saving, selected])
+  }, [draft, isDirty, isOnline, loadingRecords, pendingAction, persistRecord, saving, selected])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -430,6 +453,9 @@ export default function App() {
     const restored = await persistRecord(recentDeletion.date, recentDeletion.record, 'manual')
     setRestoringDeletion(false)
     if (restored) {
+      if (selectedRef.current === recentDeletion.date && !draftRef.current.green && !draftRef.current.red) {
+        setDraft(recentDeletion.record)
+      }
       setRecentDeletion(null)
       setStatus({ tone: 'success', text: 'Record restored.' })
     }
@@ -523,7 +549,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={status} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
+  return <MotionConfig reducedMotion="user"><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <motion.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main><AnimatePresence mode="wait" initial={false}>{view === 'today' && <motion.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={hasWriteLock ? status : { tone: writerError ? 'error' : 'success', text: writerError ? 'This browser could not enable safe editing. Update your browser and try again.' : 'Your journal is open in another tab. Close that tab to write here.' }} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing || !hasWriteLock} isOnline={isOnline} /></motion.div>}{view === 'reflections' && <motion.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></motion.div>}{view === 'settings' && <motion.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></motion.div>}</AnimatePresence></main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionConfig>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -546,13 +572,18 @@ function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: 
   const confirmLabel = action.type === 'open-day' ? `Discard and open ${new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric' }).format(new Date(`${action.date}T12:00:00`))}` : action.type === 'leave-today' ? 'Discard changes' : isRemoval ? 'Remove record' : isForgettingDevice ? 'Forget this device' : 'Sign out'
 
   useEffect(() => {
+    const trigger = document.activeElement
+    return () => { if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus() }
+  }, [])
+
+  useEffect(() => {
     const focusFirst = () => dialogRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
     const frame = requestAnimationFrame(focusFirst)
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); cancel(); return }
       if (event.key !== 'Tab') return
       const buttons = [...(dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])]
-      if (!buttons.length) return
+      if (!buttons.length) { event.preventDefault(); return }
       const first = buttons[0]
       const last = buttons[buttons.length - 1]
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }

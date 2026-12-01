@@ -4,4 +4,5 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: { outDir: process.env.GREENRED_QA === '1' ? 'dist-test' : 'dist' },
 })
