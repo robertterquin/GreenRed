@@ -1,4 +1,4 @@
-export type EncryptedRecordPayload = {
+type EncryptedRecordPayload = {
   entry_date: string
   green_note: string
   red_note: string

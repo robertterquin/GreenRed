@@ -1,10 +1,9 @@
 export const passwordMinimumLength = 15
 
-export type PasswordAssessment = {
+type PasswordAssessment = {
   hasMinimumLength: boolean
   includesEmail: boolean
   hasVisibleCharacters: boolean
-  isValid: boolean
 }
 
 export const assessPassword = (password: string, email: string): PasswordAssessment => {
@@ -12,7 +11,7 @@ export const assessPassword = (password: string, email: string): PasswordAssessm
   const hasMinimumLength = password.length >= passwordMinimumLength
   const includesEmail = normalizedEmail.length > 0 && password.toLocaleLowerCase().includes(normalizedEmail)
   const hasVisibleCharacters = password.trim().length > 0
-  return { hasMinimumLength, includesEmail, hasVisibleCharacters, isValid: hasMinimumLength && !includesEmail && hasVisibleCharacters }
+  return { hasMinimumLength, includesEmail, hasVisibleCharacters }
 }
 
 export const passwordPolicyMessage = (assessment: PasswordAssessment) => {

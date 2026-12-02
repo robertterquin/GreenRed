@@ -704,9 +704,9 @@ function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: Cry
   const [message, setMessage] = useState<Message>(null)
   const [working, setWorking] = useState(false)
 
-  const unlockWithKey = async (key: CryptoKey, remembered = true) => {
+  const unlockWithKey = async (key: CryptoKey) => {
     if (!profile || !await verifyPrivacyKey(key, { ciphertext: profile.verification_ciphertext, iv: profile.verification_iv }, userId)) throw new Error('Wrong recovery phrase')
-    if (remembered) await rememberKeyOnDevice(userId, key)
+    await rememberKeyOnDevice(userId, key)
     onUnlock(key)
   }
 
