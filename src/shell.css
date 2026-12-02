@@ -256,6 +256,9 @@
 .editor-status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 24px; }
 .editor-status svg { flex: none; }
 .today-save { min-height: 60px; }
+.record-management { grid-column: 1 / -1; display: flex; justify-content: flex-end; padding-top: var(--space-1); }
+.record-management button:disabled { cursor: not-allowed; }
+@media (max-width: 760px) { .record-management .danger { width: 100%; justify-content: center; } }
 .today-save .primary.is-saved:disabled { cursor: default; opacity: 1; background: transparent; border-color: var(--theme-border, #aab8ab); color: var(--theme-accent, #17683e); }
 .reflection-results { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; font-size: 13px; }
 @media (max-width: 760px) {
