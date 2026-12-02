@@ -87,7 +87,7 @@ async function journal(context: BrowserContext, page: Page, inspect?: (name: str
 }
 const green = (page: Page) => page.locator('[data-note=green]')
 const red = (page: Page) => page.locator('[data-note=red]')
-const synced = (page: Page) => expect(page.getByText('Synced',{exact:true})).toBeVisible()
+const synced = (page: Page) => expect(page.locator('.editor-status')).toHaveText('Saved')
 
 async function seed(page: Page, userId: string, payloads: {entry_date:string;green_note:string;red_note:string}[]) {
   return page.evaluate(async ({userId,payloads}) => {
@@ -143,7 +143,7 @@ test('optional notes, calendar markers, failed autosave and retry', async ({cont
   await expect(page.getByRole('button',{name:'Save now',exact:true})).toHaveCount(0)
   await green(page).fill('A small win')
   await synced(page)
-  await expect(page.getByRole('button',{name:'Saved',exact:true})).toBeDisabled()
+  await expect(page.getByRole('button',{name:'Saved',exact:true})).toHaveCount(0)
   expect(state.rows).toHaveLength(1)
   expect(JSON.stringify(state.rows)).not.toContain('A small win')
   await expect(page.locator('.calendar-day[aria-pressed=true]')).toHaveClass(/green/)
@@ -227,6 +227,18 @@ test('delete and Undo restore both the editor and encrypted record', async ({con
   await page.getByRole('button',{name:'Remove today’s record',exact:true}).click()
   await page.getByRole('button',{name:'Remove record',exact:true}).click()
   await expect.poll(()=>state.rows.length).toBe(0)
+  await expect(page.locator('.today-save .record-recovery')).toContainText('Today’s record removed')
+  await expect(page.locator('.undo-toast')).toHaveCount(0)
+  await page.screenshot({path:test.info().outputPath('inline-recovery-desktop.png'),fullPage:true})
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width,height:844})
+    const recovery = page.locator('.record-recovery')
+    const undo = recovery.getByRole('button',{name:'Undo',exact:true})
+    await undo.scrollIntoViewIfNeeded()
+    await expect(undo).toBeInViewport()
+    expect(await recovery.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  await page.screenshot({path:test.info().outputPath('inline-recovery-mobile.png'),fullPage:true})
   await page.getByRole('button',{name:'Undo',exact:true}).click()
   await expect(green(page)).toHaveValue('Restore this win')
   await expect(red(page)).toHaveValue('Restore this difficulty')

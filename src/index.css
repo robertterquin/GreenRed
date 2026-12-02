@@ -166,12 +166,6 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .confirmation-text { background: transparent; color: #9a302b; }
 .confirmation-text:not(:disabled):hover { color: #8f2f2a; }
 .confirmation-dialog small { display: block; margin-top: 14px; color: #68766a; font-size: 11px; }
-.undo-toast { position: fixed; z-index: 21; right: 24px; bottom: 24px; display: flex; align-items: center; gap: var(--space-4); width: min(100% - 48px, 360px); border: 1px solid #17231b; border-radius: var(--radius-surface); background: #f7f8f2; padding: 14px 15px; color: #17231b; box-shadow: 0 14px 30px rgba(23, 35, 27, .16); }
-.undo-toast > div { display: grid; min-width: 0; gap: 3px; }
-.undo-toast b { font-size: 12px; }
-.undo-toast span { color: #506252; font-size: 11px; line-height: 1.4; }
-.undo-toast button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; min-height: 44px; border: 1px solid #17231b; border-radius: var(--radius-control); background: #17231b; padding: 8px 12px; color: #f7f8f2; font-size: 11px; font-weight: 800; }
-.undo-toast button:not(:disabled):hover { background: #28412f; }
 
 @media (min-width: 761px) and (max-width: 1200px) {
   .split { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
@@ -219,7 +213,6 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
   .auth form, .setup { align-self: start; padding: 35px 24px 48px; width: 100%; }
   .confirmation-backdrop { align-items: end; padding: 12px; }
   .confirmation-dialog { width: 100%; padding: 24px; }
-  .undo-toast { right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); width: calc(100% - 24px); }
 }
 
 /* Keep the daily action above the fixed navigation on short phones. */

@@ -259,14 +259,20 @@
 .note-limit { display: block; min-height: 18px; margin-top: 8px; text-align: right; font-size: 11px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .record.green .note-limit { color: #235338; }
 .record.red .note-limit { color: #763b38; }
-.record-management { grid-column: 1 / -1; display: flex; justify-content: flex-end; padding-top: var(--space-1); }
-.record-management button:disabled { cursor: not-allowed; }
-@media (max-width: 760px) { .record-management .danger { width: 100%; justify-content: center; } }
-.today-save .primary.is-saved:disabled { cursor: default; opacity: 1; background: transparent; border-color: var(--theme-border, #aab8ab); color: var(--theme-accent, #17683e); }
+.record-footer, .record-recovery { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-width: 0; }
+.record-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.record-recovery > span { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.record-recovery svg, .record-recovery .primary { flex-shrink: 0; }
+.record-remove { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--theme-danger, #b9453f); padding: 10px 8px; font-size: 12px; font-weight: 800; }
+.record-remove:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
+.record-remove:disabled { cursor: not-allowed; }
 .reflection-results { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; font-size: 13px; }
 @media (max-width: 760px) {
   .record textarea { font-size: 16px; scroll-margin-block: 20px 90px; }
-  .today-save { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; }
+  .record-footer { flex-wrap: wrap; gap: 10px; }
+  .record-actions { margin-left: auto; }
+  .record-recovery { gap: 12px; }
+  .record-recovery .primary { width: auto; }
   .today-save .primary { min-height: 44px; }
 }
 @media (prefers-reduced-motion: no-preference) {

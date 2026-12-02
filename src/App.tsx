@@ -469,7 +469,7 @@ export default function App() {
     discardDraft(session.user.id, selected)
     setDraft(emptyDay)
     setRecentDeletion({ date: selected, record: removedRecord })
-    setStatus({ tone: 'success', text: 'Record removed. Undo is available for 10 seconds.' })
+    setStatus(null)
     setPendingAction(null)
   }
 
@@ -575,7 +575,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionRoot><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <m.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main>{view === 'today' && <m.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} requestRemoval={requestRemoval} saving={saving} loading={loadingRecords} status={hasWriteLock ? status : { tone: writerError ? 'error' : 'success', text: writerError ? 'This browser could not enable safe editing. Update your browser and try again.' : 'Your journal is open in another tab. Close that tab to write here.' }} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing || !hasWriteLock} isOnline={isOnline} /></m.div>}{<m.div hidden={view !== 'reflections'} className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></m.div>}{view === 'settings' && <m.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></m.div>}</main></div><AnimatePresence>{pendingAction && <ConfirmationDialog key="confirmation" action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast key="undo" busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionRoot>
+  return <MotionRoot><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <m.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main>{view === 'today' && <m.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} requestRemoval={requestRemoval} recovery={recentDeletion?.date === selected ? <UndoNotice busy={restoringDeletion} online={isOnline} error={status?.tone === 'error'} undo={() => void undoRemoval()} /> : null} saving={saving} loading={loadingRecords} status={hasWriteLock ? status : { tone: writerError ? 'error' : 'success', text: writerError ? 'This browser could not enable safe editing. Update your browser and try again.' : 'Your journal is open in another tab. Close that tab to write here.' }} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing || !hasWriteLock} isOnline={isOnline} /></m.div>}{<m.div hidden={view !== 'reflections'} className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></m.div>}{view === 'settings' && <m.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></m.div>}</main></div><AnimatePresence>{pendingAction && <ConfirmationDialog key="confirmation" action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}</AnimatePresence></MotionRoot>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
@@ -622,8 +622,8 @@ function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: 
   return <m.div className="confirmation-backdrop" {...presence} transition={motionTransition}><m.section className="confirmation-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-description" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 2 }} transition={motionTransition}><div className="confirmation-title"><AlertTriangle size={18} aria-hidden /><h2 id="confirmation-title">{title}</h2></div><p id="confirmation-description">{description}</p>{isLeaving && <p className="confirmation-detail"><b>{action.type === 'open-day' ? 'Opening' : 'Going to'}</b>{target}</p>}{error && <p className="confirmation-error" role="alert">{error}</p>}<div className="confirmation-actions"><button className="confirmation-safe" type="button" onClick={cancel} disabled={busy}>{safeLabel}</button><button className={isRemoval ? 'confirmation-danger' : 'confirmation-text'} type="button" onClick={confirm} disabled={busy}>{isRemoval && <Trash2 size={15} aria-hidden />}{busy ? 'Working…' : confirmLabel}</button></div>{isRemoval && <small>You can undo this briefly after it’s removed.</small>}</m.section></m.div>
 }
 
-function UndoToast({ busy, undo }: { busy: boolean; undo: () => void }) {
-  return <m.div className="undo-toast" role="status" {...dayPresence} transition={motionTransition}><div><b>Record removed.</b><span>Undo is available briefly.</span></div><button type="button" onClick={undo} disabled={busy}><Undo2 size={15} aria-hidden />{busy ? 'Restoring…' : 'Undo'}</button></m.div>
+function UndoNotice({ busy, online, error, undo }: { busy: boolean; online: boolean; error: boolean; undo: () => void }) {
+  return <m.div className="record-recovery" {...presence} transition={motionTransition}><span role="status" aria-atomic="true"><Trash2 size={16} aria-hidden />{!online ? 'Reconnect to undo removal.' : error ? 'Couldn’t restore. Try Undo again.' : 'Today’s record removed'}</span><button className="primary" type="button" onClick={undo} disabled={busy || !online}><Undo2 size={15} aria-hidden />{busy ? 'Restoring…' : 'Undo'}</button></m.div>
 }
 
 function SetupRequired() { return <main className="auth"><m.section {...presence} transition={motionTransition}><Brand /><h1>One private record.</h1><p>GreenRed is ready for its secure data connection.</p></m.section><m.section className="setup" {...dayPresence} transition={motionTransition}><h2>Connect Supabase</h2><p>{supabaseConfigurationMessage || 'Add the project URL and publishable key to .env.local, then restart the app.'}</p><p>Use <code>.env.example</code> as the safe template. The service-role key never belongs here.</p></m.section></main> }
@@ -812,7 +812,7 @@ function NoteCharacterCount({ tone, count }: { tone: 'green' | 'red'; count: num
   </small>
 }
 
-function Today({ selected, draft, setDraft, save, requestRemoval, saving, loading, status, isDirty, records, selectDate, readOnly, isOnline }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; requestRemoval: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; selectDate: (date: string) => void; readOnly: boolean; isOnline: boolean }) {
+function Today({ selected, draft, setDraft, save, requestRemoval, recovery, saving, loading, status, isDirty, records, selectDate, readOnly, isOnline }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; requestRemoval: () => void; recovery: ReactNode; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; selectDate: (date: string) => void; readOnly: boolean; isOnline: boolean }) {
   const clearingRecord = !draft.green.trim() && !draft.red.trim() && Boolean(records[selected])
   const hasContent = Boolean(draft.green.trim() || draft.red.trim())
   const isPastDay = selected < isoToday()
@@ -825,8 +825,7 @@ function Today({ selected, draft, setDraft, save, requestRemoval, saving, loadin
 
   const shouldRetrySave = isOnline && isDirty && status?.text === 'Couldn’t save'
   const isSynced = isOnline && !loading && !saving && !isDirty && Boolean(records[selected]) && status?.tone !== 'error'
-  const saveLabel = saving ? 'Saving…' : shouldRetrySave ? 'Try again' : isSynced ? 'Saved' : 'Save now'
-  const SaveIcon = isSynced ? CircleCheck : Save
+  const saveLabel = saving ? 'Saving…' : shouldRetrySave ? 'Try again' : 'Save now'
   let message = status?.text ?? ''
   if (loading) message = 'Loading your notes…'
   else if (!isOnline && (!status || shouldRetrySave || status.text === 'Couldn’t save')) message = isDirty ? 'Offline · Changes pending' : 'Offline'
@@ -834,8 +833,8 @@ function Today({ selected, draft, setDraft, save, requestRemoval, saving, loadin
   else if (clearingRecord) message = 'Add a note to save, or use Remove today’s record.'
   else if (!message && readOnly) message = isPastDay ? 'Past days stay as they were written.' : 'This day opens when it arrives.'
   else if (!message && isDirty) message = 'Changes pending'
-  else if (!message && records[selected]) message = 'Synced'
-  const StatusIcon = !isOnline ? WifiOff : saving ? LoaderCircle : status?.tone === 'error' ? AlertTriangle : message === 'Synced' ? CircleCheck : null
+  else if (isSynced) message = 'Saved'
+  const StatusIcon = !isOnline ? WifiOff : saving ? LoaderCircle : status?.tone === 'error' ? AlertTriangle : message === 'Saved' ? CircleCheck : null
 
   return <>
     <header className="today-header" ref={headerRef}>
@@ -847,8 +846,7 @@ function Today({ selected, draft, setDraft, save, requestRemoval, saving, loadin
         <m.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
           <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={noteCharacterLimit} aria-describedby={readOnly ? undefined : 'green-note-limit'} disabled={loading || readOnly} /></label>{!readOnly && <NoteCharacterCount tone="green" count={draft.green.length} />}</article>
           <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={noteCharacterLimit} aria-describedby={readOnly ? undefined : 'red-note-limit'} disabled={loading || readOnly} /></label>{!readOnly && <NoteCharacterCount tone="red" count={draft.red.length} />}</article>
-          <div className="today-save"><span className="editor-status" role="status" aria-atomic="true">{StatusIcon && <StatusIcon size={16} aria-hidden />}{message}</span>{!readOnly && (isDirty || isSynced || saving) && <button className={`primary${isSynced ? ' is-saved' : ''}`} onClick={() => void save()} disabled={saving || loading || !isDirty || !isOnline || !hasContent}><SaveIcon size={16} aria-hidden />{saveLabel}</button>}</div>
-          {!readOnly && records[selected] && <div className="record-management"><button className="danger" type="button" onClick={requestRemoval} disabled={saving || loading || !isOnline}><Trash2 size={16} aria-hidden />Remove today’s record</button></div>}
+          <div className="today-save"><AnimatePresence mode="wait" initial={false}>{recovery ? <m.div className="record-footer" key="recovery" {...presence} transition={motionTransition}>{recovery}</m.div> : <m.div className="record-footer" key="actions" {...presence} transition={motionTransition}><span className="editor-status" role="status" aria-atomic="true">{StatusIcon && <StatusIcon size={16} aria-hidden />}{message}</span>{!readOnly && <div className="record-actions">{records[selected] && <button className="record-remove" type="button" onClick={requestRemoval} disabled={saving || loading || !isOnline}><Trash2 size={16} aria-hidden />Remove today’s record</button>}{(isDirty || saving) && <button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty || !isOnline || !hasContent}><Save size={16} aria-hidden />{saveLabel}</button>}</div>}</m.div>}</AnimatePresence></div>
         </m.section>
       </AnimatePresence>
       <Summary key={selected.slice(0, 7)} selected={selected} records={records} selectDate={selectDate} />

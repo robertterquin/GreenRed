@@ -70,10 +70,6 @@ html[data-theme='dark'] .confirmation-dialog > p, html[data-theme='dark'] .confi
 html[data-theme='dark'] .confirmation-detail { border-color: var(--theme-border); color: var(--theme-text) !important; }
 html[data-theme='dark'] .status-message.success { color: var(--theme-accent); }
 html[data-theme='dark'] .status-message.error { color: var(--theme-danger); }
-html[data-theme='dark'] .undo-toast { border-color: #565d66; background: var(--theme-panel); color: var(--theme-text); }
-html[data-theme='dark'] .undo-toast span { color: var(--theme-muted); }
-html[data-theme='dark'] .undo-toast button { border-color: var(--theme-text); background: var(--theme-text); color: var(--theme-surface); }
-html[data-theme='dark'] .undo-toast button:not(:disabled):hover { background: #dfe3e8; }
 html[data-theme='dark'] .reflection-day { border-color: var(--theme-border); color: var(--theme-text); }
 html[data-theme='dark'] .reflection-day:hover { background: var(--theme-hover); }
 html[data-theme='dark'] .reflection-note.tone-green b { color: #69d891; }
