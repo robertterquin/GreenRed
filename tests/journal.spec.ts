@@ -320,6 +320,7 @@ for(const width of [320,375,390,430,768,1024,1440]) {
     for(const [name,title] of [['Reflections','Read the month back.'],['Settings','Settings'],['Today','How did the day hold you?']]) {
       await page.getByRole('button',{name,exact:true}).click()
       await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();await noOverflow()
+      await page.screenshot({path:test.info().outputPath(`${name.toLowerCase()}.png`),fullPage:true})
     }
   })
 }
