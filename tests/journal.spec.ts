@@ -227,6 +227,34 @@ test('search across months, color filters and long-note expansion', async ({cont
   await expect(page.getByRole('searchbox')).toHaveValue('')
 })
 
+test('Reflections preserves month, search, filter, expanded notes and reading position', async ({context,page})=>{
+  await page.setViewportSize({width:390,height:844})
+  const {state,user}=await journal(context,page)
+  state.rows.push(...await seed(page,user.id,Array.from({length:28},(_,index)=>({
+    entry_date:`2025-01-${String(index+1).padStart(2,'0')}`,
+    green_note:'Remember this moment. '.repeat(20),red_note:'',
+  }))))
+  await page.reload();await expect(green(page)).toBeEnabled()
+  await page.getByRole('button',{name:'Reflections',exact:true}).click()
+  const originalMonth=await page.locator('.month-controls strong').textContent()
+  await page.getByRole('button',{name:'Previous month',exact:true}).click()
+  await expect(page.locator('.month-controls strong')).not.toHaveText(originalMonth!)
+  const month=await page.locator('.month-controls strong').textContent()
+  await page.getByRole('searchbox').fill('moment')
+  await page.getByRole('button',{name:'Green',exact:true}).click()
+  await page.getByRole('button',{name:'Read full note'}).first().click()
+  await page.evaluate(()=>window.scrollTo(0,900))
+  const position=await page.evaluate(()=>scrollY)
+  await page.getByRole('button',{name:'Settings',exact:true}).click()
+  await page.getByRole('button',{name:'Reflections',exact:true}).click()
+  await expect(page.getByRole('searchbox')).toHaveValue('moment')
+  await expect(page.getByRole('button',{name:'Green',exact:true})).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('button',{name:'Show less'})).toBeAttached()
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(position)
+  await page.getByRole('button',{name:'Clear search and filters'}).click()
+  await expect(page.locator('.month-controls strong')).toHaveText(month!)
+})
+
 test('settings: password validation, export, theme, modal keyboard and remembered key', async ({context,page})=>{
   const {state}=await journal(context,page)
   await green(page).fill('A comma, and "quoted" text\nAnother line')

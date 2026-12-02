@@ -1,5 +1,5 @@
 import { discardDraft, pendingDates, readDraft, writeDraft } from './lib/local-drafts'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Session } from '@supabase/auth-js'
 import { AlertTriangle, ArrowLeft, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, LoaderCircle, WifiOff, Copy, Download, FileJson, FileSpreadsheet, KeyRound, LaptopMinimal, LockKeyhole, LogIn, LogOut, Mail, Moon, NotebookPen, Save, Search, Send, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, Undo2, UserRound, UserPlus } from 'lucide-react'
@@ -75,6 +75,7 @@ export default function App() {
   const [migrationVersion, setMigrationVersion] = useState(0)
   const [migratingLegacy, setMigratingLegacy] = useState(false)
   const [view, setView] = useState<View>('today')
+  const viewScroll = useRef<Partial<Record<View, number>>>({})
   const [selected, setSelected] = useState(isoToday)
   const [records, setRecords] = useState<Records>({})
   const [draft, setDraft] = useState<Day>(emptyDay)
@@ -99,6 +100,10 @@ export default function App() {
   const canWriteSelectedDay = selected === isoToday()
   const hasWriteLock = privacyKey !== null && writerKey === privacyKey
   const userId = session?.user.id
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: viewScroll.current[view] ?? 0, behavior: 'instant' })
+  }, [view])
 
   const acceptSession = useCallback((nextSession: Session | null) => {
     const nextUserId = nextSession?.user.id ?? null
@@ -313,6 +318,7 @@ export default function App() {
 
   const requestView = (nextView: View) => {
     if (nextView === view) return
+    viewScroll.current[view] = window.scrollY
     if (view === 'today' && isDirty) {
       setConfirmationError('')
       setPendingAction({ type: 'leave-today', view: nextView })
@@ -565,7 +571,7 @@ export default function App() {
     ['settings', 'Settings', SettingsIcon],
   ]
 
-  return <MotionRoot><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <m.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main>{view === 'today' && <m.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={hasWriteLock ? status : { tone: writerError ? 'error' : 'success', text: writerError ? 'This browser could not enable safe editing. Update your browser and try again.' : 'Your journal is open in another tab. Close that tab to write here.' }} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing || !hasWriteLock} isOnline={isOnline} /></m.div>}{view === 'reflections' && <m.div className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></m.div>}{view === 'settings' && <m.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></m.div>}</main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionRoot>
+  return <MotionRoot><div className="app"><aside><Brand /><LayoutGroup id="main-navigation"><nav aria-label="Primary navigation">{nav.map(([id, name, Icon]) => <button type="button" className={view === id ? 'active' : ''} onClick={() => requestView(id)} key={id}>{view === id && <m.span className="nav-active" layoutId="active-navigation" transition={motionTransition} />}<Icon size={16} /><span className="nav-label">{name}</span></button>)}</nav></LayoutGroup></aside><main>{view === 'today' && <m.div className="view-panel" key="today" {...presence} transition={motionTransition}><Today selected={selected} draft={draft} setDraft={updateDraft} save={save} saving={saving} loading={loadingRecords} status={hasWriteLock ? status : { tone: writerError ? 'error' : 'success', text: writerError ? 'This browser could not enable safe editing. Update your browser and try again.' : 'Your journal is open in another tab. Close that tab to write here.' }} isDirty={isDirty} records={records} selectDate={selectDate} readOnly={!canWriteSelectedDay || offlineBaseMissing || !hasWriteLock} isOnline={isOnline} /></m.div>}{<m.div hidden={view !== 'reflections'} className="view-panel" key="reflections" {...presence} transition={motionTransition}><Reflections selected={selected} records={records} /></m.div>}{view === 'settings' && <m.div className="view-panel" key="settings" {...presence} transition={motionTransition}><Settings userId={session.user.id} privacyKey={privacyKey} email={session.user.email ?? ''} theme={theme} setTheme={setTheme} records={records} forgetDevice={() => { setConfirmationError(''); setPendingAction({ type: 'forget-device' }) }} requestLogout={() => { setConfirmationError(''); setPendingAction({ type: 'sign-out' }) }} /></m.div>}</main></div><AnimatePresence>{pendingAction && <ConfirmationDialog action={pendingAction} busy={confirmingAction} error={confirmationError} cancel={cancelPendingAction} confirm={() => void confirmPendingAction()} />}{recentDeletion && <UndoToast busy={restoringDeletion} undo={() => void undoRemoval()} />}</AnimatePresence></MotionRoot>
 }
 
 function ConfirmationDialog({ action, busy, error, cancel, confirm }: { action: Exclude<PendingAction, null>; busy: boolean; error: string; cancel: () => void; confirm: () => void }) {
