@@ -420,9 +420,33 @@ html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-da
 .reflection-excerpt { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .month-picker { display: flex; gap: var(--space-1); min-width: 0; }
 .month-controls > .icon-control { flex: 0 0 44px; }
-.month-picker select { min-width: 0; min-height: 44px; border: 1px solid #aab8ab; border-radius: var(--radius-control); background: #f7f8f2; color: #17231b; padding: 10px 12px; font: inherit; font-size: 14px; }
-html[data-theme='dark'] .month-picker select { background: #15171a; color: #f1f3f5; border-color: #3d4248; }
-@media (max-width: 760px) { .month-picker { flex: 1; } .month-picker select:first-child { flex: 1; } .month-picker select { font-size: 16px; } }
+.month-picker select {
+  appearance: none;
+  min-width: 104px;
+  min-height: 44px;
+  border: 1px solid #aab8ab;
+  border-radius: var(--radius-control);
+  background-color: #f7f8f2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2368766a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  color: #17231b;
+  padding: 10px 40px 10px 16px;
+  font: inherit;
+  font-size: 14px;
+}
+.month-picker select:first-child { min-width: 144px; }
+html[data-theme='dark'] .month-picker select {
+  background-color: #15171a;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23bac0c8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color: #f1f3f5;
+  border-color: #3d4248;
+}
+@media (max-width: 760px) {
+  .month-picker { flex: 1; }
+  .month-picker select { min-width: 88px; padding-left: 12px; padding-right: 32px; font-size: 16px; background-position: right 8px center; }
+  .month-picker select:first-child { flex: 1; min-width: 128px; }
+}
 @media (max-width: 360px) {
   .month-controls { flex-wrap: wrap; }
   .month-picker { order: -1; flex-basis: 100%; }
