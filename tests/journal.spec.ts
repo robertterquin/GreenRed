@@ -122,6 +122,19 @@ test('remembered startup never flashes sign-in or recovery forms', async ({conte
   expect(await page.evaluate(() => (window as unknown as {startupForms:string[]}).startupForms)).toEqual([])
 })
 
+test('reduced motion preserves the theme switch position', async ({context,page})=>{
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await journal(context,page)
+  await page.getByRole('button',{name:'Settings',exact:true}).click()
+  const toggle=page.getByRole('switch',{name:'Dark mode'})
+  await toggle.uncheck()
+  await toggle.check()
+  await expect(toggle).toBeChecked()
+  const thumb=toggle.locator('.theme-track > span')
+  expect(await thumb.evaluate(el=>getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 14, 0)')
+  expect(await thumb.evaluate(el=>getComputedStyle(el).transitionDuration)).toBe('0s')
+})
+
 test('optional notes, calendar markers, failed autosave and retry', async ({context,page})=>{
   const {state}=await journal(context,page)
   await green(page).fill('A small win')
