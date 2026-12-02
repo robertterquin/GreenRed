@@ -9,6 +9,7 @@ import { createRecoveryPhrase, createVerifier, decryptRecord, encryptRecord, for
 import { assessPassword, passwordMinimumLength, passwordPolicyMessage } from './lib/password-policy'
 import './index.css'
 import './shell.css'
+import './theme.css'
 
 type View = 'today' | 'reflections' | 'settings'
 type Day = { green: string; red: string }
