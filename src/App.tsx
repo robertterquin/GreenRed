@@ -883,9 +883,13 @@ function ReflectionExcerpt({ text, query, enabled }: { text: string; query: stri
 
 function Reflections({ selected, records }: { selected: string; records: Records }) {
   const [cursor, setCursor] = useState(() => new Date(`${selected.slice(0, 7)}-01T12:00:00`))
+  const [currentYear] = useState(() => new Date().getFullYear())
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ReflectionFilter>('all')
   const year = cursor.getFullYear()
+  const recordYears = Object.keys(records).map(date => Number(date.slice(0, 4)))
+  const firstYear = Math.min(currentYear, year, ...recordYears)
+  const lastYear = Math.max(currentYear, year, ...recordYears)
   const month = cursor.getMonth() + 1
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
   const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(cursor)
@@ -920,7 +924,7 @@ function Reflections({ selected, records }: { selected: string; records: Records
   return <>
     <header className="calendar-header">
       <div><h1>{isSearching ? 'Search your notes.' : 'Read the month back.'}</h1><p>{isSearching ? 'Every saved note, newest first.' : 'Your notes, in date order.'}</p></div>
-      {!isSearching && <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><AnimatePresence mode="wait" initial={false}><m.strong key={monthName} {...presence} transition={motionTransition}>{monthName}</m.strong></AnimatePresence><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>}
+      {!isSearching && <div className="month-controls"><button className="icon-control" type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18} /></button><div className="month-picker"><select aria-label="Reflection month" value={month} onChange={event => setCursor(new Date(year, Number(event.target.value) - 1, 1))}>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index + 1}>{new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(2000, index, 1))}</option>)}</select><select aria-label="Reflection year" value={year} onChange={event => setCursor(new Date(Number(event.target.value), month - 1, 1))}>{Array.from({ length: lastYear - firstYear + 1 }, (_, index) => <option key={index} value={lastYear - index}>{lastYear - index}</option>)}</select></div><button className="icon-control" type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18} /></button></div>}
     </header>
     {!isSearching && <section className="monthly-recap" aria-label={`${monthName} recap`}><div><h2>{entries.length ? `You left yourself notes on ${entries.length} ${entries.length === 1 ? 'day' : 'days'} this month.` : 'Nothing was written this month.'}</h2>{bothNoteDays > 0 && <p>{bothNoteDays === 1 ? 'One day held both green and red notes.' : `${bothNoteDays} days held both green and red notes.`}</p>}</div><p className="recap-prompt">{recapPrompt}</p></section>}
     <AnimatePresence mode="wait" initial={false}>

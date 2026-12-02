@@ -427,6 +427,10 @@ html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-da
 .recovery-help p { margin: 0 0 12px; }
 
 .reflection-excerpt { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.month-picker { display: flex; gap: 6px; min-width: 0; }
+.month-picker select { min-width: 0; min-height: 44px; border: 1px solid #aab8ab; border-radius: var(--radius-control); background: #f7f8f2; color: #17231b; padding: 8px; font: inherit; font-size: 14px; }
+html[data-theme='dark'] .month-picker select { background: #15171a; color: #f1f3f5; border-color: #3d4248; }
+@media (max-width: 760px) { .month-picker { flex: 1; } .month-picker select:first-child { flex: 1; } .month-picker select { font-size: 16px; } }
 .reflection-excerpt mark { background: #f4e4a6; color: #332a10; box-decoration-break: clone; }
 html[data-theme='dark'] .reflection-excerpt mark { background: #65531f; color: #fff2c2; }
 .reflection-excerpt .text-button { display: flex; min-height: 44px; margin-top: 4px; }
