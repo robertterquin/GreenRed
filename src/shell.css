@@ -423,8 +423,5 @@ html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-da
 .recovery-help li + li { margin-top: 10px; }
 .recovery-help p { margin: 0 0 12px; }
 
-.search-scope { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 12px; font-size: 13px; cursor: pointer; }
-.search-scope input { width: 18px; height: 18px; margin: 0; accent-color: #17683e; }
-html[data-theme='dark'] .search-scope input { accent-color: #74d598; }
 .reflection-excerpt { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .reflection-excerpt .text-button { display: flex; min-height: 44px; margin-top: 4px; }
