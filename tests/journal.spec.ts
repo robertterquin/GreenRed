@@ -247,6 +247,46 @@ test('delete and Undo restore both the editor and encrypted record', async ({con
   await expect(green(page)).toHaveValue('Restore this win')
 })
 
+for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
+  test(`past notes are readable and uneditable at ${width}px in ${theme}`, async ({context,page})=>{
+    await page.setViewportSize({width,height:844})
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await context.addInitScript(value=>localStorage.setItem('greenred-theme',value),theme)
+    const {state,user}=await journal(context,page)
+    const dates=await page.evaluate(()=>[1,2].map(offset=>{
+      const date=new Date(); date.setDate(date.getDate()-offset)
+      return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
+    }))
+    const note='A small win.\nA second line worth remembering.\n'+'w'.repeat(950)
+    state.rows.push(...await seed(page,user.id,[
+      {entry_date:dates[0],green_note:note,red_note:'A difficult moment.'},
+      {entry_date:dates[1],green_note:'',red_note:'I needed a quiet evening.'},
+    ]))
+    await page.reload()
+    await expect(green(page)).toBeEnabled()
+    await page.getByRole('button',{name:'Open previous day',exact:true}).click()
+    await expect(page.locator('.record.green .record-note')).toHaveText(note)
+    await expect(page.locator('.record.red .record-note')).toHaveText('A difficult moment.')
+    await expect(page.locator('.daily-record textarea')).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Save now',exact:true})).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Remove today’s record',exact:true})).toHaveCount(0)
+    expect(await page.locator('.record-note').evaluateAll(elements=>elements.every(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight+2))).toBe(true)
+    expect(await page.locator('.calendar-day').evaluateAll(elements=>elements.every((el,index)=>{
+      const box=el.getBoundingClientRect()
+      const next=elements[index+1]?.getBoundingClientRect()
+      return box.height>=44 && box.width>=24 && (!next || next.y!==box.y || box.right<next.x)
+    }))).toBe(true)
+    await page.screenshot({path:test.info().outputPath('past-notes.png'),fullPage:true})
+    await page.getByRole('button',{name:'Open previous day',exact:true}).click()
+    await expect(page.locator('.record.green .record-note')).toHaveText('No green note for this day.')
+    await expect(page.locator('.record.red .record-note')).toHaveText('I needed a quiet evening.')
+    await page.getByRole('button',{name:'Back to today',exact:true}).click()
+    await expect(green(page)).toBeEnabled()
+    await expect(red(page)).toBeEnabled()
+    expect(state.saves).toBe(0)
+  })
+}
+
 test('clearing both notes does not delete a saved record',async({context,page})=>{
   const {state}=await journal(context,page)
   await green(page).fill('Keep this saved record')

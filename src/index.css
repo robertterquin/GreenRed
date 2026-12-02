@@ -54,7 +54,7 @@ header { display: flex; justify-content: space-between; align-items: end; gap: v
 h1 { font-size: 35px; letter-spacing: -.04em; margin: 0; line-height: 1; }
 h2 { font-size: 23px; letter-spacing: -.04em; }
 header p { font-size: 12px; margin: var(--space-1) 0 0; }
-.split { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--space-6); margin-top: var(--space-5); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-6); margin-top: var(--space-5); }
 
 .today-date { display: block; margin-bottom: var(--space-2); font-size: 12px; font-weight: 800; }
 .today-header h1 { font-size: 39px; }
@@ -67,8 +67,9 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .record.red { border-color: #b9453f; }
 .record.green:focus-within { outline: 2px solid #17683e; outline-offset: 2px; background: #eef8f0; }
 .record.red:focus-within { outline: 2px solid #b9453f; outline-offset: 2px; background: #fcf0ee; }
-.record label { display: grid; }
-.record b { font-size: 11px; }
+.record-label { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: normal; line-height: 1.5; }
+.record.reading { min-height: 144px; align-self: start; }
+.record-note { margin: var(--space-3) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; }
 .record textarea { width: 100%; border: 0; background: transparent; min-height: 182px; margin-top: 12px; resize: vertical; color: #17231b; font-size: 14px; line-height: 1.5; }
 .record textarea:focus-visible { outline: 0; }
 .record.closed textarea:disabled { cursor: default; opacity: 1; -webkit-text-fill-color: currentColor; }
@@ -83,11 +84,11 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 .summary h2 { font-size: 13px; margin: 0; text-align: center; }
 .mini-month-control { width: 44px; height: 44px; border: 0; background: transparent; color: #17231b; display: grid; place-items: center; padding: 2px; transition: color 150ms ease; }
 .mini-month-control:hover { color: #17683e; }
-.minical { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.minical button { position: relative; aspect-ratio: 1; border: 1px solid #aab8ab; background: transparent; color: #17231b; display: grid; place-items: center; font-size: 9px; padding: 0; transition: background-color 160ms ease, border-color 160ms ease; }
+.minical { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.minical button { position: relative; aspect-ratio: 1; width: 100%; min-width: 0; min-height: 44px; border: 1px solid #aab8ab; background: transparent; color: #17231b; display: grid; place-items: center; font-size: 13px; font-weight: 600; padding: 0; transition: background-color 160ms ease, border-color 160ms ease; }
 .minical button:hover { border-color: #17231b; }
 .minical button:disabled { cursor: not-allowed; opacity: .52; }
-.calendar-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 5px; color: #68766a; font-size: 8px; font-weight: 800; text-align: center; }
+.calendar-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 8px; color: #68766a; font-size: 11px; font-weight: 800; text-align: center; }
 .calendar-blank { aspect-ratio: 1; }
 .calendar-key { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: var(--space-3); color: #506252; font-size: 10px; }
 .calendar-key span { display: inline-flex; align-items: center; gap: 5px; }
