@@ -179,6 +179,8 @@
 .reflection-filters button:hover { border-color: #17231b; }
 .reflection-filters button.active { border-color: #17231b; background: #17231b; color: #f7f8f2; }
 
+.startup { min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+.startup p { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .reflection-list { border-top: 1px solid #c4cec5; }
 .reflection-day {
   content-visibility: auto;

@@ -108,6 +108,20 @@ async function seed(page: Page, userId: string, payloads: {entry_date:string;gre
   }, {userId,payloads})
 }
 
+test('remembered startup never flashes sign-in or recovery forms', async ({context,page})=>{
+  await journal(context,page)
+  await context.addInitScript(() => {
+    const seen: string[] = []
+    Object.assign(window, { startupForms: seen })
+    new MutationObserver(() => {
+      if (document.querySelector('.auth-form, .privacy-panel')) seen.push('auth-or-recovery')
+    }).observe(document, {childList:true, subtree:true})
+  })
+  await page.reload()
+  await expect(green(page)).toBeEnabled()
+  expect(await page.evaluate(() => (window as unknown as {startupForms:string[]}).startupForms)).toEqual([])
+})
+
 test('optional notes, calendar markers, failed autosave and retry', async ({context,page})=>{
   const {state}=await journal(context,page)
   await green(page).fill('A small win')

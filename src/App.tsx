@@ -162,9 +162,11 @@ export default function App() {
   useEffect(() => {
     const client = supabase
     if (!client) return
+    let active = true
 
     void (async () => {
       const { data, error } = await client.auth.getSession()
+      if (!active) return
       if (error) throw error
       if (!data.session) return
 
@@ -172,14 +174,15 @@ export default function App() {
       // an old token does not keep a deleted user inside the private-record flow.
       if (!navigator.onLine) { acceptSession(data.session); return }
       const { data: userData, error: userError } = await client.auth.getUser()
+      if (!active) return
       if (userError || !userData.user) {
         await client.auth.signOut({ scope: 'local' })
         return
       }
       acceptSession(data.session)
     })()
-      .catch(() => setSessionError({ tone: 'error', text: 'We could not restore your session. Please sign in again.' }))
-      .finally(() => setCheckingSession(false))
+      .catch(() => { if (active) setSessionError({ tone: 'error', text: 'We could not restore your session. Please sign in again.' }) })
+      .finally(() => { if (active) setCheckingSession(false) })
 
     const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
       if (event === 'INITIAL_SESSION') return
@@ -188,7 +191,7 @@ export default function App() {
       if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true)
     })
 
-    return () => listener.subscription.unsubscribe()
+    return () => { active = false; listener.subscription.unsubscribe() }
   }, [acceptSession])
 
   useEffect(() => {
@@ -614,7 +617,7 @@ function UndoToast({ busy, undo }: { busy: boolean; undo: () => void }) {
 }
 
 function SetupRequired() { return <main className="auth"><m.section {...presence} transition={motionTransition}><Brand /><h1>One private record.</h1><p>GreenRed is ready for its secure data connection.</p></m.section><m.section className="setup" {...dayPresence} transition={motionTransition}><h2>Connect Supabase</h2><p>{supabaseConfigurationMessage || 'Add the project URL and publishable key to .env.local, then restart the app.'}</p><p>Use <code>.env.example</code> as the safe template. The service-role key never belongs here.</p></m.section></main> }
-function OpeningRecord() { return <main className="auth"><m.section {...dayPresence} transition={motionTransition}><Brand /><h1>Opening your record.</h1><p>Checking your private session.</p></m.section></main> }
+function OpeningRecord() { return <main className="startup" aria-label="Opening GreenRed"><Brand /><p role="status"><LoaderCircle size={18} aria-hidden />Opening your notes…</p></main> }
 
 function Auth({ initialMessage }: { initialMessage: Message }) {
   const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'reset'>('sign-in')
@@ -711,14 +714,16 @@ function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: Cry
           if (!active) return
           if (remembered) { onUnlock(remembered); return }
         }
-        const { data, error } = await client.from('user_crypto_profiles').select('crypto_version, verification_ciphertext, verification_iv').eq('user_id', userId).maybeSingle()
+        const [{ data, error }, rememberedKey] = await Promise.all([
+          client.from('user_crypto_profiles').select('crypto_version, verification_ciphertext, verification_iv').eq('user_id', userId).maybeSingle(),
+          loadRememberedKey(userId).catch(() => null),
+        ])
         if (!active) return
         if (error) { setMode('error'); setMessage({ tone: 'error', text: 'Private storage is not ready yet. Apply the encrypted-storage migration, then try again.' }); return }
         if (!data) { setPhrase(await createRecoveryPhrase()); setMode('create'); return }
         const nextProfile = data as CryptoProfile
         setProfile(nextProfile)
         try {
-          const rememberedKey = await loadRememberedKey(userId)
           if (rememberedKey && await verifyPrivacyKey(rememberedKey, { ciphertext: nextProfile.verification_ciphertext, iv: nextProfile.verification_iv }, userId)) { onUnlock(rememberedKey); return }
           if (rememberedKey) await forgetRememberedKey(userId)
         } catch {
@@ -763,9 +768,11 @@ function PrivacyGate({ userId, onUnlock }: { userId: string; onUnlock: (key: Cry
     } finally { setWorking(false) }
   }
 
-  const content = mode === 'checking' ? <><h1>Opening your private record.</h1><p>Checking whether this browser already knows your record.</p></> : mode === 'error' ? <><h1>Private storage needs one step.</h1><p>{message?.text}</p></> : mode === 'create' ? <><h1>Save your Recovery Phrase.</h1><p>Keep these 12 words somewhere safe so you can unlock your notes on another browser.</p></> : mode === 'legacy' ? <><h1>Welcome back.</h1><p>Enter your original Privacy Key once. This browser will remember it from now on.</p></> : <><h1>Unlock your notes.</h1><p>Enter your saved recovery phrase to unlock your encrypted notes in this browser.</p></>
+  if (mode === 'checking') return <OpeningRecord />
 
-  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><m.div {...dayPresence} transition={motionTransition}>{content}</m.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'checking' || mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <m.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</m.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}>
+  const content = mode === 'error' ? <><h1>Private storage needs one step.</h1><p>{message?.text}</p></> : mode === 'create' ? <><h1>Save your Recovery Phrase.</h1><p>Keep these 12 words somewhere safe so you can unlock your notes on another browser.</p></> : mode === 'legacy' ? <><h1>Welcome back.</h1><p>Enter your original Privacy Key once. This browser will remember it from now on.</p></> : <><h1>Unlock your notes.</h1><p>Enter your saved recovery phrase to unlock your encrypted notes in this browser.</p></>
+
+  return <main className="auth auth-entry privacy-gate"><header className="auth-entry-header"><Brand /><p>One small record. Every kind of day.</p></header><div className="auth-entry-frame"><section className="auth-story"><m.div {...dayPresence} transition={motionTransition}>{content}</m.div></section><div className="auth-entry-divider" aria-hidden="true" /><section className="privacy-panel" aria-live="polite">{mode === 'error' ? <AnimatePresence mode="wait" initial={false}>{message && <m.p key={message.text} className={`status-message ${message.tone}`} {...presence} transition={motionTransition} role="alert">{message.text}</m.p>}</AnimatePresence> : mode === 'create' ? <form onSubmit={(event) => void createProfile(event)}>
           <div className="recovery-guidance" id="recovery-guidance">
             <h2>Keep a copy you can find later</h2>
             <p>Save all 12 words in order in a password manager or on paper kept somewhere safe.</p>
