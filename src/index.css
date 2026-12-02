@@ -229,7 +229,6 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
     scroll-behavior: auto !important;
   }
   .primary svg, .text-button svg { transform: none !important; transition: none !important; }
-  .theme-track > span { transition: none !important; }
 }
 
 /* Sign-in: a quiet return rather than a promotional split screen. */

@@ -18,7 +18,7 @@ type Records = Record<string, StoredDay>
 type LegacyRecord = { entry_date: string; green_note: string; red_note: string }
 type CryptoProfile = { crypto_version: number; verification_ciphertext: string; verification_iv: string }
 type Message = { tone: 'error' | 'success'; text: string } | null
-type Theme = 'light' | 'dark'
+type Theme = 'light' | 'dark' | 'system'
 type ReflectionFilter = 'all' | 'green' | 'red' | 'both'
 type RecentDeletion = { date: string; record: Day }
 type PendingAction =
@@ -61,7 +61,7 @@ const escapeCsv = (value: string) => `"${value.replaceAll('"', '""')}"`
 const storedTheme = (): Theme => {
   const saved = window.localStorage.getItem('greenred-theme')
   if (saved === 'dark' || saved === 'light') return saved
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  return 'system'
 }
 
 export default function App() {
@@ -140,9 +140,19 @@ export default function App() {
   useEffect(() => { draftRef.current = draft }, [draft])
   useEffect(() => { selectedRef.current = selected }, [selected])
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
+  useLayoutEffect(() => {
+    const deviceTheme = window.matchMedia('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      const appearance = theme === 'system' ? deviceTheme.matches ? 'dark' : 'light' : theme
+      document.documentElement.dataset.theme = appearance
+      document.documentElement.style.colorScheme = appearance
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'dark' ? '#15171a' : '#f7f8f2')
+    }
+    applyTheme()
     window.localStorage.setItem('greenred-theme', theme)
+    if (theme !== 'system') return
+    deviceTheme.addEventListener('change', applyTheme)
+    return () => deviceTheme.removeEventListener('change', applyTheme)
   }, [theme])
 
   useEffect(() => {
@@ -1043,8 +1053,8 @@ function Settings({ userId, privacyKey, email, theme, setTheme, records, forgetD
         <div className="settings-row-content"><p className="account-email">{email}</p><small>Saved notes stay linked to this account.</small></div>
       </section>
       <section className="settings-row appearance-setting">
-        <div className="settings-row-title"><h2>{theme === 'dark' ? <Moon size={18} aria-hidden /> : <Sun size={18} aria-hidden />}Appearance</h2><p>Choose the view that is easiest on your eyes.</p></div>
-        <div className="settings-row-content"><button className="theme-switch" type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><span>Dark mode</span><span className="theme-track" aria-hidden><span /></span></button></div>
+        <div className="settings-row-title"><h2>{theme === 'system' ? <LaptopMinimal size={18} aria-hidden /> : theme === 'dark' ? <Moon size={18} aria-hidden /> : <Sun size={18} aria-hidden />}Appearance</h2><p>Choose a theme, or follow your device’s appearance.</p></div>
+        <div className="settings-row-content"><select className="theme-select" aria-label="Theme" value={theme} onChange={(event) => setTheme(event.target.value as Theme)}><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device theme</option></select></div>
       </section>
       <section className="settings-row privacy-setting">
         <div className="settings-row-title"><h2><ShieldCheck size={18} aria-hidden />Recovery &amp; devices</h2><p>Keep access to your encrypted notes.</p></div>

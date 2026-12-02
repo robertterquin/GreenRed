@@ -46,31 +46,6 @@
   font-weight: 800;
 }
 
-.theme-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 44px;
-  gap: var(--space-3);
-  margin-top: 0;
-  border: 1px solid #aab8ab;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: #17231b;
-  padding: 9px 10px 9px 12px;
-  font-size: 12px;
-  font-weight: 800;
-  text-align: left;
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
-
-.theme-switch:hover { border-color: #17231b; background: #eaf0e8; }
-.theme-track { display: flex; flex-shrink: 0; align-items: center; width: 34px; height: 20px; padding: 2px; background: #aab8ab; transition: background-color 160ms ease; }
-.theme-track > span { width: 16px; height: 16px; background: #f7f8f2; transition: transform 180ms cubic-bezier(.16, 1, .3, 1), background-color 160ms ease; }
-.theme-switch[aria-checked='true'] .theme-track { background: #17683e; }
-.theme-switch[aria-checked='true'] .theme-track > span { transform: translateX(14px); }
-
 .month-controls {
   display: flex;
   align-items: center;
@@ -298,7 +273,7 @@
 .reflection-excerpt { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .month-picker { display: flex; gap: var(--space-1); min-width: 0; }
 .month-controls > .icon-control { flex: 0 0 44px; }
-.month-picker select {
+.month-picker select, .theme-select {
   appearance: none;
   min-width: 104px;
   min-height: 44px;
@@ -313,10 +288,14 @@
   font: inherit;
   font-size: 14px;
 }
+.theme-select { width: 100%; max-width: 400px; }
+@media (prefers-reduced-motion: no-preference) {
+  .theme-select { transition: background-color 160ms ease, border-color 160ms ease; }
+}
 .month-picker select:first-child { min-width: 144px; }
 @media (max-width: 760px) {
   .month-picker { flex: 1; }
-  .month-picker select { min-width: 88px; padding-left: 12px; padding-right: 32px; font-size: 16px; background-position: right 8px center; }
+  .month-picker select, .theme-select { min-width: 88px; padding-left: 12px; padding-right: 32px; font-size: 16px; background-position: right 8px center; }
   .month-picker select:first-child { flex: 1; min-width: 128px; }
 }
 @media (max-width: 360px) {
@@ -325,7 +304,7 @@
 }
 
 @media (pointer: coarse) {
-  .record textarea, .reflection-search input, .settings-password-form input, .month-picker select,
+  .record textarea, .reflection-search input, .settings-password-form input, .month-picker select, .theme-select,
   .auth-entry .auth-fields input, .privacy-panel form input, .privacy-panel form textarea { font-size: 16px; }
 }
 .reflection-excerpt mark { background: #f4e4a6; color: #332a10; box-decoration-break: clone; }
