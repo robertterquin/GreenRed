@@ -189,13 +189,14 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
 }
 
 @media (max-width: 760px) {
+  html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .app { grid-template-columns: 1fr; min-height: 100dvh; }
-  .app > aside { position: fixed; z-index: 10; inset: auto 0 0; display: block; padding: 7px 12px calc(7px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid #aab8ab; }
+  .app > aside { position: fixed; z-index: 10; inset: auto 0 0; display: block; padding: 7px max(12px, env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-right: 0; border-top: 1px solid #aab8ab; }
   .app > aside .brand { display: none; }
   .app > aside nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; }
   .app > aside nav button { min-height: 56px; padding: 7px 4px; align-items: center; justify-content: center; flex-direction: column; gap: 4px; font-size: 11px; text-align: center; }
   .app > aside nav button > svg { width: 18px; height: 18px; }
-  .app > main { padding: 28px 19px calc(96px + env(safe-area-inset-bottom)); }
+  .app > main { padding: 28px max(19px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(19px, env(safe-area-inset-left)); }
   header { align-items: flex-start; flex-direction: column; }
   .split { grid-template-columns: 1fr; gap: var(--space-5); }
   .today-actions { width: 100%; justify-items: start; }
@@ -306,4 +307,10 @@ header p { font-size: 12px; margin: var(--space-1) 0 0; }
   .auth-entry .auth-fields .primary { min-height: 54px; }
   .privacy-panel { width: 100%; justify-self: stretch; border-top: 1px solid #343940; padding-top: 28px; }
   .auth-entry .auth-fields input, .privacy-panel form input, .privacy-panel form textarea { font-size: 16px; }
+}
+
+@media (pointer: coarse) {
+  input, textarea, select { scroll-margin-block: 24px 96px; }
+  .auth-entry .auth-entry-header { padding-left: max(25px, env(safe-area-inset-left)); padding-right: max(25px, env(safe-area-inset-right)); }
+  .auth-entry .auth-entry-frame { padding-left: max(25px, env(safe-area-inset-left)); padding-right: max(25px, env(safe-area-inset-right)); }
 }

@@ -328,9 +328,12 @@ for(const width of [320,375,390,430,768,1024,1440]) {
   })
 }
 
-for (const width of [320,390,768,1440]) for (const theme of ['light','dark']) {
-  test(`control spacing audit at ${width}px in ${theme}`, async ({context,page})=>{
-    await page.setViewportSize({width,height:844})
+test.describe('mobile and responsive control audit',()=>{
+test.use({hasTouch:true})
+for (const [width,height] of [[320,568],[360,640],[375,667],[390,844],[412,915],[430,932],[390,360],[667,375],[844,390],[768,1024],[1440,844]]) for (const theme of ['light','dark']) {
+  test(`control spacing audit at ${width}x${height} in ${theme}`, async ({context,page})=>{
+    test.setTimeout(60_000)
+    await page.setViewportSize({width,height})
     await page.emulateMedia({reducedMotion:'reduce'})
     await context.addInitScript(value=>localStorage.setItem('greenred-theme',value),theme)
     const inspect=async(name:string)=>{
@@ -341,9 +344,20 @@ for (const width of [320,390,768,1440]) for (const theme of ['light','dark']) {
         const issues=[]
         if (box.x < -1 || box.right > innerWidth+1) issues.push(`${label}: outside viewport`)
         if (el.tagName==='BUTTON' && el.scrollWidth>el.clientWidth+2) issues.push(`${label}: clipped content`)
+        if (['INPUT','TEXTAREA','SELECT'].includes(el.tagName) && parseFloat(getComputedStyle(el).fontSize)<16) issues.push(`${label}: small touch-input text`)
         return issues
       }))
       expect(problems, name).toEqual([])
+      const dialogBox=await page.evaluate(()=>{
+        const dialog=document.querySelector('[role="dialog"]')
+        if (!dialog) return null
+        const box=dialog.getBoundingClientRect()
+        return {y:box.y,height:box.height}
+      })
+      if (dialogBox) {
+        expect(dialogBox.y).toBeGreaterThanOrEqual(0)
+        expect(dialogBox.y+dialogBox.height).toBeLessThanOrEqual(height)
+      }
       await page.screenshot({path:test.info().outputPath(`${name}.png`),fullPage:true})
     }
     await page.goto('/')
@@ -371,7 +385,7 @@ for (const width of [320,390,768,1440]) for (const theme of ['light','dark']) {
     await page.getByRole('button',{name:'Undo',exact:true}).click()
     await expect(green(page)).toHaveValue('A small win worth remembering.')
     await green(page).fill('An unfinished change')
-    await page.getByRole('button',{name:'Reflections',exact:true}).click()
+    await page.getByRole('button',{name:'Reflections',exact:true}).tap()
     await expect(page.getByRole('dialog')).toBeVisible()
     await inspect('unsaved-changes-dialog')
     await page.getByRole('button',{name:'Discard changes',exact:true}).click()
@@ -417,6 +431,7 @@ for (const width of [320,390,768,1440]) for (const theme of ['light','dark']) {
     await inspect('legacy-migration')
   })
 }
+})
 
 test('typing while a save is in flight keeps the newest text',async({context,page})=>{
   const {state}=await journal(context,page)

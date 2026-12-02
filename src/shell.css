@@ -453,6 +453,11 @@ html[data-theme='dark'] .month-picker select {
   .month-controls { flex-wrap: wrap; }
   .month-picker { order: -1; flex-basis: 100%; }
 }
+
+@media (pointer: coarse) {
+  .record textarea, .reflection-search input, .settings-password-form input, .month-picker select,
+  .auth-entry .auth-fields input, .privacy-panel form input, .privacy-panel form textarea { font-size: 16px; }
+}
 .reflection-excerpt mark { background: #f4e4a6; color: #332a10; box-decoration-break: clone; }
 html[data-theme='dark'] .reflection-excerpt mark { background: #65531f; color: #fff2c2; }
 .reflection-excerpt .text-button { display: flex; min-height: 44px; margin-top: 4px; }
