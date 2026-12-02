@@ -256,6 +256,9 @@
 .editor-status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 24px; }
 .editor-status svg { flex: none; }
 .today-save { min-height: 60px; }
+.note-limit { display: block; min-height: 18px; margin-top: 8px; text-align: right; font-size: 11px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.record.green .note-limit { color: #235338; }
+.record.red .note-limit { color: #763b38; }
 .record-management { grid-column: 1 / -1; display: flex; justify-content: flex-end; padding-top: var(--space-1); }
 .record-management button:disabled { cursor: not-allowed; }
 @media (max-width: 760px) { .record-management .danger { width: 100%; justify-content: center; } }

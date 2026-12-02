@@ -36,6 +36,8 @@ html[data-theme='dark'] .record.green, html[data-theme='dark'] .record.green:foc
 html[data-theme='dark'] .record.red, html[data-theme='dark'] .record.red:focus-within { background: var(--theme-red-surface); }
 html[data-theme='dark'] .record textarea { color: var(--theme-text); }
 html[data-theme='dark'] .record textarea::placeholder { color: #c1c7cf; }
+html[data-theme='dark'] .record.green .note-limit { color: #b7e6c8; }
+html[data-theme='dark'] .record.red .note-limit { color: #f3c0bb; }
 html[data-theme='dark'] .mini-month-control, html[data-theme='dark'] .minical button, html[data-theme='dark'] .icon-control, html[data-theme='dark'] .quiet-button { color: var(--theme-text); }
 html[data-theme='dark'] .minical button, html[data-theme='dark'] .icon-control, html[data-theme='dark'] .quiet-button { border-color: var(--theme-border); }
 html[data-theme='dark'] .mini-month-control:hover { color: var(--theme-accent); }

@@ -30,6 +30,7 @@ type PendingAction =
   | null
 
 const emptyDay: Day = { green: '', red: '' }
+const noteCharacterLimit = 1200
 const motionTransition = { duration: .12, ease: [0.16, 1, 0.3, 1] as const }
 const presence = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
 const dayPresence = { initial: { opacity: 0, y: 3 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } }
@@ -803,6 +804,14 @@ function LegacyMigration({ count, migrating, migrate }: { count: number; migrati
 function BrandMark() { return <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2A10 10 0 0 0 12 22V2Z" fill="#17683e" /><path d="M12 2A10 10 0 0 1 12 22V2Z" fill="#b9453f" /></svg> }
 function Brand() { return <div className="brand"><BrandMark />greenred</div> }
 
+function NoteCharacterCount({ tone, count }: { tone: 'green' | 'red'; count: number }) {
+  const atLimit = count >= noteCharacterLimit
+  return <small className="note-limit" id={`${tone}-note-limit`}>
+    {count >= noteCharacterLimit * .9 && <>{atLimit ? 'Limit reached · ' : ''}{count.toLocaleString('en-US')} / {noteCharacterLimit.toLocaleString('en-US')}</>}
+    <span className="sr-only" role="status">{atLimit ? `${tone === 'green' ? 'Green' : 'Red'} note character limit reached.` : ''}</span>
+  </small>
+}
+
 function Today({ selected, draft, setDraft, save, requestRemoval, saving, loading, status, isDirty, records, selectDate, readOnly, isOnline }: { selected: string; draft: Day; setDraft: (value: Day) => void; save: () => void; requestRemoval: () => void; saving: boolean; loading: boolean; status: Message; isDirty: boolean; records: Records; selectDate: (date: string) => void; readOnly: boolean; isOnline: boolean }) {
   const clearingRecord = !draft.green.trim() && !draft.red.trim() && Boolean(records[selected])
   const hasContent = Boolean(draft.green.trim() || draft.red.trim())
@@ -836,8 +845,8 @@ function Today({ selected, draft, setDraft, save, requestRemoval, saving, loadin
     <div className="split">
       <AnimatePresence mode="wait" initial={false}>
         <m.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
-          <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading || readOnly} /></label></article>
-          <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading || readOnly} /></label></article>
+          <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={noteCharacterLimit} aria-describedby={readOnly ? undefined : 'green-note-limit'} disabled={loading || readOnly} /></label>{!readOnly && <NoteCharacterCount tone="green" count={draft.green.length} />}</article>
+          <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={noteCharacterLimit} aria-describedby={readOnly ? undefined : 'red-note-limit'} disabled={loading || readOnly} /></label>{!readOnly && <NoteCharacterCount tone="red" count={draft.red.length} />}</article>
           <div className="today-save"><span className="editor-status" role="status" aria-atomic="true">{StatusIcon && <StatusIcon size={16} aria-hidden />}{message}</span>{!readOnly && (isDirty || isSynced || saving) && <button className={`primary${isSynced ? ' is-saved' : ''}`} onClick={() => void save()} disabled={saving || loading || !isDirty || !isOnline || !hasContent}><SaveIcon size={16} aria-hidden />{saveLabel}</button>}</div>
           {!readOnly && records[selected] && <div className="record-management"><button className="danger" type="button" onClick={requestRemoval} disabled={saving || loading || !isOnline}><Trash2 size={16} aria-hidden />Remove today’s record</button></div>}
         </m.section>
