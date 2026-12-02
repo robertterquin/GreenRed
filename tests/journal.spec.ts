@@ -5,7 +5,7 @@ import { once } from 'node:events'
 
 // Real UI, Web Crypto, IndexedDB and service worker; disposable Supabase responses.
 // These tests never connect to production or read a real user's notes.
-async function journal(context: BrowserContext, page: Page) {
+async function journal(context: BrowserContext, page: Page, inspect?: (name: string) => Promise<void>) {
   const user = { id: randomUUID(), email: 'qa@example.test', aud: 'authenticated' }
   const expires = Math.floor(Date.now()/1000)+3600
   const jwt = [{alg:'HS256',typ:'JWT'},{sub:user.id,exp:expires,role:'authenticated',iat:expires-3600}]
@@ -13,6 +13,7 @@ async function journal(context: BrowserContext, page: Page) {
   const sessionData = {access_token:jwt, token_type:'bearer', expires_at:expires, expires_in:3600, refresh_token:'test', user}
   const state = {
     rows: [] as Record<string, unknown>[],
+    legacyRows: [] as Record<string, unknown>[],
     profile: null as Record<string, unknown> | null,
     failSave: false,
     delaySave: 0,
@@ -36,6 +37,7 @@ async function journal(context: BrowserContext, page: Page) {
     if (url.pathname.endsWith('/recover')) { state.resets++; body={} }
     if (url.pathname.endsWith('/logout')) { res.writeHead(204).end(); return }
     if (url.pathname.endsWith('/user') && req.method === 'PUT') state.passwordUpdates++
+    if (url.pathname.endsWith('/daily_records')) body=state.legacyRows
     if (url.pathname.endsWith('/user_crypto_profiles')) {
       if (req.method === 'POST') state.profile = JSON.parse(payload)
       body = req.method === 'GET' ? (state.profile ? [state.profile] : []) : state.profile
@@ -76,6 +78,7 @@ async function journal(context: BrowserContext, page: Page) {
   }, sessionData)
   await page.reload()
   await expect(page.locator('.recovery-phrase li')).toHaveCount(12)
+  if (inspect) await inspect('recovery-setup')
   const phrase = (await page.locator('.recovery-phrase li').allTextContents()).join(' ')
   await page.locator('.privacy-panel input').fill(phrase)
   await page.getByRole('button', {name:'I saved my Recovery Phrase'}).click()
@@ -322,6 +325,96 @@ for(const width of [320,375,390,430,768,1024,1440]) {
       await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();await noOverflow()
       await page.screenshot({path:test.info().outputPath(`${name.toLowerCase()}.png`),fullPage:true})
     }
+  })
+}
+
+for (const width of [320,390,768,1440]) for (const theme of ['light','dark']) {
+  test(`control spacing audit at ${width}px in ${theme}`, async ({context,page})=>{
+    await page.setViewportSize({width,height:844})
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await context.addInitScript(value=>localStorage.setItem('greenred-theme',value),theme)
+    const inspect=async(name:string)=>{
+      const problems=await page.evaluate(()=>Array.from(document.querySelectorAll<HTMLElement>('button,input,textarea,select,summary')).flatMap(el=>{
+        if (!el.getClientRects().length || getComputedStyle(el).visibility==='hidden') return []
+        const box=el.getBoundingClientRect()
+        const label=el.getAttribute('aria-label') || el.textContent?.trim().slice(0,60) || el.tagName
+        const issues=[]
+        if (box.x < -1 || box.right > innerWidth+1) issues.push(`${label}: outside viewport`)
+        if (el.tagName==='BUTTON' && el.scrollWidth>el.clientWidth+2) issues.push(`${label}: clipped content`)
+        return issues
+      }))
+      expect(problems, name).toEqual([])
+      await page.screenshot({path:test.info().outputPath(`${name}.png`),fullPage:true})
+    }
+    await page.goto('/')
+    await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible()
+    await inspect('sign-in')
+    await page.getByRole('button',{name:'Create an account',exact:true}).click()
+    await expect(page.getByRole('button',{name:'Create account',exact:true})).toBeVisible()
+    await inspect('sign-up')
+    await page.getByRole('button',{name:'Back to sign in',exact:true}).click()
+    await page.getByRole('button',{name:'Forgot password?',exact:true}).click()
+    await expect(page.getByRole('button',{name:'Send reset link',exact:true})).toBeVisible()
+    await inspect('reset-request')
+    const {phrase,sessionData,state}=await journal(context,page,inspect)
+    await green(page).fill('A small win worth remembering.')
+    await red(page).fill('A difficult moment worth naming.')
+    await synced(page)
+    await inspect('today')
+    await green(page).fill(''); await red(page).fill('')
+    await page.getByRole('button',{name:'Save now',exact:true}).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await inspect('remove-record-dialog')
+    await page.getByRole('button',{name:'Remove record',exact:true}).click()
+    await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeVisible()
+    await inspect('undo-toast')
+    await page.getByRole('button',{name:'Undo',exact:true}).click()
+    await expect(green(page)).toHaveValue('A small win worth remembering.')
+    await green(page).fill('An unfinished change')
+    await page.getByRole('button',{name:'Reflections',exact:true}).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await inspect('unsaved-changes-dialog')
+    await page.getByRole('button',{name:'Discard changes',exact:true}).click()
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    await inspect('reflections')
+    await page.getByRole('searchbox').fill('moment')
+    await inspect('search-results')
+    await page.getByRole('button',{name:'Settings',exact:true}).click()
+    await inspect('settings')
+    await page.getByRole('button',{name:'Change password',exact:true}).click()
+    await expect(page.getByLabel('New password',{exact:true})).toBeVisible()
+    await inspect('password-form')
+    await page.getByRole('button',{name:'Cancel',exact:true}).click()
+    await page.getByRole('button',{name:'Sign out',exact:true}).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await inspect('sign-out-dialog')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    await page.getByRole('button',{name:'Forget this device',exact:true}).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await inspect('forget-device-dialog')
+    await page.getByRole('dialog').getByRole('button',{name:'Forget this device',exact:true}).click()
+    await expect(page.locator('.privacy-panel textarea')).toBeVisible()
+    await inspect('unlock-recovery')
+    await page.locator('.privacy-panel textarea').fill('wrong phrase')
+    await page.getByRole('button',{name:'Unlock notes',exact:true}).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await inspect('unlock-error')
+    await page.locator('.privacy-panel textarea').fill(phrase)
+    await page.getByRole('button',{name:'Unlock notes',exact:true}).click()
+    await expect(page.getByRole('button',{name:'Today',exact:true})).toBeVisible()
+    const hash=new URLSearchParams({access_token:sessionData.access_token,refresh_token:sessionData.refresh_token,
+      token_type:sessionData.token_type,expires_in:String(sessionData.expires_in),type:'recovery'})
+    await page.goto('about:blank')
+    await page.goto('/#'+hash)
+    await expect(page.getByRole('heading',{name:'Update password',exact:true})).toBeVisible()
+    await inspect('reset-password-form')
+    state.legacyRows.push({entry_date:'2025-01-01',green_note:'Earlier note',red_note:''})
+    await page.getByLabel('New password',{exact:true}).fill('A replacement test password')
+    await page.getByLabel('Confirm password',{exact:true}).fill('A replacement test password')
+    await page.getByRole('button',{name:'Update password',exact:true}).click()
+    await expect(page.getByRole('heading',{name:'Protect your earlier notes.'})).toBeVisible()
+    await inspect('legacy-migration')
   })
 }
 

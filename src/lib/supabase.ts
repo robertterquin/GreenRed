@@ -3,6 +3,8 @@ import { PostgrestClient } from '@supabase/postgrest-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+// Capture the redirect before Auth consumes and clears the URL fragment.
+export const isPasswordRecoveryRedirect = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery'
 
 const missingValues = [
   !url && 'VITE_SUPABASE_URL',
