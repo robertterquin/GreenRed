@@ -211,13 +211,19 @@ test('search across months, color filters and long-note expansion', async ({cont
   state.rows.push(...await seed(page,user.id,[
     {entry_date:'2025-01-15',green_note:'A long day. '.repeat(35)+'My FIRST DAY at work ended well.',red_note:''},
     {entry_date:'2025-02-02',green_note:'',red_note:'Nervous about my first day at work.'},
+    {entry_date:'2025-02-03',green_note:'Solved [a+b] today. Another [A+B] worked too.',red_note:''},
   ]))
   await page.reload();await expect(green(page)).toBeEnabled()
   await page.getByRole('button',{name:'Reflections',exact:true}).click()
   await page.getByRole('searchbox').fill('first day')
   await expect(page.getByText('2 matching days across all notes',{exact:true})).toBeVisible()
+  await expect(page.locator('.reflection-excerpt mark')).toHaveText(['first day','FIRST DAY'])
   await page.getByRole('button',{name:'Read full note'}).click()
   await expect(page.getByRole('button',{name:'Show less'})).toBeVisible()
+  await expect(page.locator('.reflection-excerpt mark')).toHaveText(['first day','FIRST DAY'])
+  await page.getByRole('searchbox').fill('[a+b]')
+  await expect(page.locator('.reflection-excerpt mark')).toHaveText(['[a+b]','[A+B]'])
+  await page.getByRole('searchbox').fill('first day')
   await page.getByRole('button',{name:'Green',exact:true}).click()
   await expect(page.getByText('1 matching day across all notes',{exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Both',exact:true}).click()

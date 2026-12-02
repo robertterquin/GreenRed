@@ -868,9 +868,13 @@ function ReflectionExcerpt({ text, query, enabled }: { text: string; query: stri
   const start = Math.max(0, matchIndex - 60)
   const end = Math.min(text.length, start + Math.max(180, query.length + 60))
   const excerpt = `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
+  const visibleText = shortened && !expanded ? excerpt : text
+  const parts = query
+    ? visibleText.split(new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')})`, 'giu'))
+    : [visibleText]
 
   return <span className="reflection-excerpt">
-    {shortened && !expanded ? excerpt : text}
+    {parts.map((part, index) => index % 2 ? <mark key={index}>{part}</mark> : part)}
     {shortened && <button type="button" className="text-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       {expanded ? 'Show less' : 'Read full note'}
     </button>}

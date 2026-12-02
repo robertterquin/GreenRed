@@ -427,4 +427,6 @@ html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-da
 .recovery-help p { margin: 0 0 12px; }
 
 .reflection-excerpt { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.reflection-excerpt mark { background: #f4e4a6; color: #332a10; box-decoration-break: clone; }
+html[data-theme='dark'] .reflection-excerpt mark { background: #65531f; color: #fff2c2; }
 .reflection-excerpt .text-button { display: flex; min-height: 44px; margin-top: 4px; }
