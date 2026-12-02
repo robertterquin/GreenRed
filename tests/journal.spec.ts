@@ -140,13 +140,16 @@ test('reduced motion preserves the theme switch position', async ({context,page}
 
 test('optional notes, calendar markers, failed autosave and retry', async ({context,page})=>{
   const {state}=await journal(context,page)
+  await expect(page.getByRole('button',{name:'Save now',exact:true})).toHaveCount(0)
   await green(page).fill('A small win')
   await synced(page)
+  await expect(page.getByRole('button',{name:'Saved',exact:true})).toBeDisabled()
   expect(state.rows).toHaveLength(1)
   expect(JSON.stringify(state.rows)).not.toContain('A small win')
   await expect(page.locator('.calendar-day[aria-pressed=true]')).toHaveClass(/green/)
   state.failSave=true
   await red(page).fill('A difficult moment')
+  await expect(page.getByRole('button',{name:'Saved',exact:true})).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible()
   await expect(red(page)).toHaveValue('A difficult moment')
   const attempts=state.saves
@@ -196,6 +199,8 @@ test('offline draft survives closing the tab and reconnects without duplication'
   await context.setOffline(true)
   await green(page).fill('Offline private draft')
   await expect(page.getByText('Saved on this device',{exact:true})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Saved',exact:true})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Save now',exact:true})).toBeDisabled()
   expect(await page.evaluate(()=>Object.values(localStorage).join(''))).not.toContain('Offline private draft')
   await page.close()
   const reopened=await context.newPage()
@@ -438,7 +443,8 @@ test('typing while a save is in flight keeps the newest text',async({context,pag
   state.delaySave=1000
   await green(page).fill('First version')
   await page.getByRole('button',{name:'Save now',exact:true}).click()
-  await expect(page.getByText('Saving…',{exact:true})).toBeVisible()
+  await expect(page.locator('.editor-status')).toHaveText('Saving…')
+  await expect(page.getByRole('button',{name:'Saving…',exact:true})).toBeDisabled()
   await green(page).fill('Newer version typed while saving')
   await synced(page)
   await expect(green(page)).toHaveValue('Newer version typed while saving')

@@ -812,6 +812,9 @@ function Today({ selected, draft, setDraft, save, saving, loading, status, isDir
   }, [selected])
 
   const shouldRetrySave = isOnline && isDirty && status?.text === 'Couldn’t save'
+  const isSynced = isOnline && !loading && !saving && !isDirty && Boolean(records[selected]) && status?.tone !== 'error'
+  const saveLabel = saving ? 'Saving…' : shouldRetrySave ? 'Try again' : isSynced ? 'Saved' : 'Save now'
+  const SaveIcon = isSynced ? CircleCheck : Save
   let message = status?.text ?? ''
   if (loading) message = 'Loading your notes…'
   else if (!isOnline && (!status || shouldRetrySave || status.text === 'Couldn’t save')) message = isDirty ? 'Offline · Changes pending' : 'Offline'
@@ -831,7 +834,7 @@ function Today({ selected, draft, setDraft, save, saving, loading, status, isDir
         <m.section className="daily-record" key={selected} {...dayPresence} transition={motionTransition}>
           <article className={`record green${readOnly ? ' closed' : ''}`}><label><b>GREEN / WHAT WENT WELL</b><textarea data-note="green" value={draft.green} onChange={(event) => setDraft({ ...draft, green: event.target.value })} placeholder="Something that went well, mattered, or gave you energy." maxLength={1200} disabled={loading || readOnly} /></label></article>
           <article className={`record red${readOnly ? ' closed' : ''}`}><label><b>RED / WHAT FELT HARD</b><textarea data-note="red" value={draft.red} onChange={(event) => setDraft({ ...draft, red: event.target.value })} placeholder="Something that felt hard, heavy, or needs care." maxLength={1200} disabled={loading || readOnly} /></label></article>
-          <div className="today-save"><span className="editor-status" role="status" aria-atomic="true">{StatusIcon && <StatusIcon size={16} aria-hidden />}{message}</span>{!readOnly && <button className="primary" onClick={() => void save()} disabled={saving || loading || !isDirty || !isOnline}><Save size={16} aria-hidden />{shouldRetrySave ? 'Try again' : 'Save now'}</button>}</div>
+          <div className="today-save"><span className="editor-status" role="status" aria-atomic="true">{StatusIcon && <StatusIcon size={16} aria-hidden />}{message}</span>{!readOnly && (isDirty || isSynced || saving) && <button className={`primary${isSynced ? ' is-saved' : ''}`} onClick={() => void save()} disabled={saving || loading || !isDirty || !isOnline}><SaveIcon size={16} aria-hidden />{saveLabel}</button>}</div>
         </m.section>
       </AnimatePresence>
       <Summary key={selected.slice(0, 7)} selected={selected} records={records} selectDate={selectDate} />
