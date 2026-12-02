@@ -407,7 +407,8 @@ html[data-theme='dark'] .reflection-list, html[data-theme='dark'] .reflection-da
   .today-save .primary { min-height: 44px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .editor-status .lucide-loader-circle { animation: editor-spin 1s linear infinite; }
+  .editor-status .lucide-loader-circle,
+  .startup .lucide-loader-circle { animation: editor-spin 1s linear infinite; }
 }
 @keyframes editor-spin { to { transform: rotate(1turn); } }
 
