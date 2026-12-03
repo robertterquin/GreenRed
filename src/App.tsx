@@ -171,10 +171,10 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!recentDeletion) return
+    if (!recentDeletion || restoringDeletion) return
     const timer = window.setTimeout(() => setRecentDeletion(null), 10_000)
     return () => window.clearTimeout(timer)
-  }, [recentDeletion])
+  }, [recentDeletion, restoringDeletion])
 
   useEffect(() => {
     const client = supabase
@@ -494,6 +494,8 @@ export default function App() {
       }
       setRecentDeletion(null)
       setStatus({ tone: 'success', text: 'Record restored.' })
+    } else if (selectedRef.current === recentDeletion.date) {
+      setStatus({ tone: 'error', text: 'Couldn’t restore. Try Undo again.' })
     }
   }
 

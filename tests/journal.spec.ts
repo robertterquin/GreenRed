@@ -16,6 +16,7 @@ async function journal(context: BrowserContext, page: Page, inspect?: (name: str
     legacyRows: [] as Record<string, unknown>[],
     profile: null as Record<string, unknown> | null,
     failSave: false,
+    failSaveStatus: 503,
     delaySave: 0,
     saves: 0,
     passwordUpdates: 0,
@@ -47,7 +48,7 @@ async function journal(context: BrowserContext, page: Page, inspect?: (name: str
         state.saves++
         if (state.delaySave) await new Promise(resolve => setTimeout(resolve, state.delaySave))
         if (state.failSave) {
-          send({message:'Simulated save failure'},503); return
+          send({message:'Simulated save failure'},state.failSaveStatus); return
         }
         const row = JSON.parse(payload)
         state.rows = state.rows.filter(r => r.id !== row.id).concat(row)
@@ -275,6 +276,28 @@ test('delete and Undo restore both the editor and encrypted record', async ({con
   expect(state.rows).toHaveLength(1)
   await page.reload()
   await expect(green(page)).toHaveValue('Restore this win')
+})
+
+test('Undo survives a slow failed restore and lets the user retry',async({context,page})=>{
+  const {state}=await journal(context,page)
+  await green(page).fill('Keep this recoverable note')
+  await synced(page)
+  await page.getByRole('button',{name:'Remove today’s record',exact:true}).click()
+  await page.getByRole('button',{name:'Remove record',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeVisible()
+  await page.waitForTimeout(9_000)
+  state.delaySave=1_500
+  state.failSave=true
+  state.failSaveStatus=400
+  await page.getByRole('button',{name:'Undo',exact:true}).click()
+  await expect(page.locator('.record-recovery')).toContainText('Couldn’t restore. Try Undo again.')
+  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
+  expect(state.rows).toHaveLength(0)
+  state.failSave=false
+  state.delaySave=0
+  await page.getByRole('button',{name:'Undo',exact:true}).click()
+  await expect(green(page)).toHaveValue('Keep this recoverable note')
+  expect(state.rows).toHaveLength(1)
 })
 
 for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
