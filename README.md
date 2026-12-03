@@ -21,6 +21,28 @@ GreenRed encrypts each note in the browser before it is sent to Supabase. A brow
 
 Run the migrations before deploying the encrypted-record release. Existing plaintext records are preserved until their owner explicitly selects **Encrypt and remove originals** in the app; that migration encrypts them in the browser and deletes the plaintext copies atomically. The Recovery Phrase is the only way to open an unremembered device, so users must save it somewhere they control.
 
+## Database access isolation
+
+All three journal tables enable and force Row Level Security. Access requires the signed-in user's `auth.uid()` to match the row's `user_id`. A restrictive ownership policy applies alongside the normal operation policies, so an additional permissive policy cannot grant access to another account's rows.
+
+- Signed-out clients have no journal-table access.
+- Signed-in clients can read and manage only their own encrypted records.
+- Crypto profiles allow owner reads and initial creation, with no client update or delete permission.
+- Legacy plaintext records are owner-readable and deletable for migration; clients cannot create or update them.
+- Migration runs with the caller's permissions. Administrative event-trigger helpers are not client RPCs.
+- New `public` tables and functions created by `postgres` need explicit client grants.
+
+Project administrators and service-role credentials can bypass RLS. Browser encryption separately keeps saved note contents encrypted in the database. Service-role keys must never be included in the frontend.
+
+Run database regression tests against a local scratch database:
+
+```bash
+supabase db start
+supabase test db --local
+```
+
+The tests use synthetic identities and transaction rollbacks. The isolation suite covers missing identities, forged metadata, cross-user CRUD and upserts, ownership reassignment, function privileges, and accidental broad policies.
+
 ## Deployments
 
 The Vercel project is `greenred`, with the repository root as its root directory. It requires these Config environment variables in Development, Preview, and Production:

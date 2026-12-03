@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(13);
 
 insert into auth.users (id, email)
 values
@@ -44,7 +44,7 @@ select throws_ok(
   '42501', null, 'another user cannot create a legacy record for the owner'
 );
 select is_empty($$select * from public.daily_records$$, 'another user reads no legacy records');
-select is_empty($$update public.daily_records set red_note = 'stolen' returning red_note$$, 'another user updates no legacy records');
+select throws_ok($$update public.daily_records set red_note = 'stolen' returning red_note$$, '42501', null, 'another user cannot update legacy records');
 select is_empty($$delete from public.daily_records returning green_note$$, 'another user deletes no legacy records');
 
 set local request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
